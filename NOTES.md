@@ -3,7 +3,6 @@
 
 - [ ] draggable in a function in an typst-imported file seem to not work (typst)
 - [ ] code in dark mode etc, should invert? problem with dark java?
-- [ ] when running, if slides-purryst link is outdate, at least warn and suggest to update it
 - [ ] review authoring
 - [ ] review demo that has too many draggable tests that ended commited?
 - [ ] have a --help

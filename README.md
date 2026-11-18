@@ -21,8 +21,41 @@ Below you will see `github:twitwi/slides-purryst#latest` as argument to `pnpm ad
 
 [See versions.](#version-history)
 
+**(recommended) Quick starting with Typst:**
 
-### Minimal Typst file example
+```bash
+mkdir my-talk
+cd my-talk
+pnpm init
+pnpm add 'github:twitwi/slides-purryst#latest'
+
+# To have a "pnpm dev" shortcut, you can add a "dev" script to package.json:
+sed -i 's@^\( *\)"test":.*@\1"dev": "pnpm exec sp index.typ"@g' package.json
+
+# Create some useful starter files (interactive choice)
+pnpm exec sp --copy
+
+# Run
+pnpm exec sp index.typ
+# (or)
+pnpm dev
+```
+
+
+NB: Running slides-purryst (`sp`) will create
+- `slides-purryst/`, a link to the Typst library so your presentation can `#import "slides-purryst/..."`,
+- `,,sp-preprocess/`, a folder with temporary build files,
+- `index.html` the final compiled presentation as html (SlidesPurr sources).
+
+
+
+---
+---
+
+## Slow start (for those who want to understand the details)
+
+
+### Preview of some minimal Typst file example
 
 You can use as `index.typ` the following content (or start from the "minimal" demo and/or pick content from the main demo):
 
@@ -70,7 +103,7 @@ slides-purryst.bundle.js
 
 
 
-### Recommended for typst
+### More manual setup for typst
 
 ```bash
 mkdir my-talk
@@ -79,17 +112,12 @@ pnpm init
 pnpm add 'github:twitwi/slides-purryst#latest'
 ```
 
-Create a minimal `index.typ` file.
+Create a minimal `index.typ` file, by hand.
 
 ```bash
-pnpm slides-purryst index.typ
+pnpm sp index.typ
 ```
 
-NB: this will create
-- `slides-purryst/` link so your presentation can `#import "slides-purryst/..."` (checked on each run and re-pointed if it goes stale after an update, see [CLI options](#clis-options)),
-- `,,sp-preprocess/` folder with temporary build files,
-- `index.html` the final compiled presentation as html (SlidesPurr sources).
-- you can add `"dev": "pnpm exec slides-purryst index.typ"` to the "script" section of `package.json` to have a `pnpm dev` shortcut. 
 
 
 
@@ -125,7 +153,7 @@ You can use as `index.html` the following content (or start from the "minimal" d
 ```
 
 
-### (recommended) Not so minimal standalone setting (HTML + bundle + package.json)
+### Not so minimal standalone setting (HTML + bundle + package.json)
 
 We will create a minimal npm project and install the `slides-purryst` package, which contains the bundle and a small server for live reload.
 
@@ -156,7 +184,7 @@ WARNING about `file://` mode, any fetch request will fail so:
 
 
 
-### (when published on npm) Easiest command line / CLI (no project, minimal install, zero setup if you have pnpx)
+### (when/if published on npm) Easiest command line / CLI (no project, minimal install, zero setup if you have pnpx)
 
 Just place your slides in `index.html` (see above) and run the server with live reload:
 
@@ -205,19 +233,20 @@ pnpm sp-dev
 
 ### CLI(s) Options
 
-**`slides-purryst`** (bundle-based static server), examples:
+**`sp`** (bundle-based static server), examples:
 
 ```bash
-pnpm slides-purryst --port=8080 my-talk.html   # custom port and file
-pnpm slides-purryst --watch ./slides --root .  # watch only a subdirectory, serve from root (so as /slides/... here)
-pnpm slides-purryst --copy-bundle              # copy bundle to cwd and exit
-pnpm slides-purryst --copy-agents              # copy agents.md to cwd (and authoring to assets), and exit
-pnpm slides-purryst --copy-fonts               # copy fonts and associated css to cwd and exit
-pnpm slides-purryst --copy-fonts --copy-bundle --copy-agents
-pnpm slides-purryst --copy                     # asks what to copy, then exits
-pnpm slides-purryst --copy=fonts,bundle        # same, non-interactively (scripts, CI)
-pnpm slides-purryst --copy-fonts --force       # overwrite instead of skipping existing files
-pnpm slides-purryst --link-typst               # (re)create the Typst library link, and exit
+pnpm sp --port=8080 my-talk.html   # custom port and file
+pnpm sp --watch ./slides --root .  # watch only a subdirectory, serve from root (so as /slides/... here)
+pnpm sp --copy                     # asks what to copy, then exits
+pnpm sp --copy=bundle,font:nunito  # same, non-interactively (scripts, CI)
+pnpm sp --link-typst               # (re)create the Typst library link, and exit
+
+pnpm sp --copy-bundle              # copy bundle to cwd and exit
+pnpm sp --copy-agents              # copy agents.md to cwd (and authoring to assets), and exit
+pnpm sp --copy-fonts               # copy fonts and associated css to cwd and exit
+pnpm sp --copy-fonts --copy-bundle --copy-agents
+pnpm sp --copy-fonts --force       # overwrite instead of skipping existing files
 ```
 
 `--copy-bundle` copies `slides-purryst.bundle.js` to the current directory so you can open the HTML directly via `file://` without the server.
@@ -268,6 +297,7 @@ You can also create your own HTML in the `example/` folder.
 
 Freeze at current latest with `github:twitwi/slides-purryst#v2.3.0`
 
+- ... (`next`) — Improve project creation doc and experience (copy init files, compact readme), add `sp` alias for `slides-purryst`
 - **v2.3.0** (`latest`) — Command line improvements (better --copy, assets)
 - **v2.2.0** — Author improvements (css-vars, integrate @viewbox)
 - **v2.1.0** — Improve CLI (multi typ files, --compile)

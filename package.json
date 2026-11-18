@@ -5,6 +5,7 @@
   "type": "module",
   "bin": {
     "slides-purryst": "./bin/cli.mjs",
+    "sp": "./bin/cli.mjs",
     "sp-dev": "./bin/sp-dev.mjs"
   },
   "files": [
