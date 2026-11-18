@@ -92,21 +92,35 @@ const assets = 'assets'
 // [src, dest] when the two differ; see assetPaths(). `desc` is what --copy
 // shows in its selector, so adding a group here makes it selectable too.
 const bundles = {
-  '#bundle': {
-    desc: 'framework bundle · freezes this version for the project',
-    files: [[bundleFile, '/slides-purryst.bundle.js']],
+  '#start': {
+    desc: 'starter .typ file for a new typst based presentation',
+    files: [['index.typ', '/index.typ']],
+  },
+  '#ignore': {
+    desc: 'starter .gitignore for a new project',
+    files: [['gitignore', '/.gitignore']],
   },
   '#agents': {
     desc: 'offline documentation for AI agents',
     files: [[agentsFile, '/AGENTS.md'], [authoringFile, 'AUTHORING.md']],
   },
-  '#fonts': {
+  '#bundle': {
+    desc: 'framework bundle · freezes this version for the project',
+    files: [[bundleFile, '/slides-purryst.bundle.js']],
+  },
+  '#font:nunito': {
     desc: 'default font (Nunito) and its @font-face css',
     files: ['nunito.css', 'nunito-latin-wght-italic.woff2', 'nunito-latin-wght-normal.woff2'],
   },
   '#csl': {
     desc: 'Compact bibliography format (Citation Style Language, CSL)',
     files: ['compact.csl'],
+    unchecked: true,
+  },
+  '#start:html': {
+    desc: 'starter .html file for a new pure-html presentation',
+    files: [['index.html', '/index.html']],
+    unchecked: true,
   },
 }
 
@@ -214,7 +228,13 @@ if (promptCopy) {
   }
   // Any --copy-* flag narrows the pre-selection to what was asked for; a bare
   // --copy starts with everything checked, Enter being then "detach it all".
-  const prechecked = toCopy.length > 0 ? new Set(toCopy) : new Set(keys)
+  const prechecked = new Set(toCopy)
+  if (prechecked.size === 0) {
+    // nothing explicitly requested, so start with the default groups checked (the ones that are not marked unchecked in the bundles table).
+    for (const [key, bundle] of Object.entries(bundles)) {
+      if (!bundle.unchecked) prechecked.add(key)
+    }
+  }
   const chosen = await pickItems(`What to copy into ${root}?`, keys.map((key) => ({
     id: key,
     label: key.slice(1),

@@ -29,11 +29,12 @@ You can use as `index.typ` the following content (or start from the "minimal" de
 ```typst
 #import "slides-purryst/lib.typ": *
 
+#let cfg = (
+  title: "Amazing",
+  author: "You!",
+) 
 #sp-init(
-  config: (
-    title: "Amazing",
-    author: "You!",
-  )
+  config: cfg
 )
 
 #slide[
@@ -57,10 +58,14 @@ Typical `.gitignore`
 AGENTS.md
 assets/AUTHORING.md
 node_modules/
+
 ### for typst only
 index.html
 slides-purryst
 ,,sp-*/
+
+### might be removed if fully standalone is required
+slides-purryst.bundle.js
 ```
 
 

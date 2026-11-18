@@ -1,0 +1,11 @@
+AGENTS.md
+assets/AUTHORING.md
+node_modules/
+
+### for typst only
+index.html
+slides-purryst
+,,sp-*/
+
+### might be removed if fully standalone is required
+slides-purryst.bundle.js
