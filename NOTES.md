@@ -1,46 +1,51 @@
 
-# NEXT
+# NEXT1
 
 - [ ] draggable in a function in an typst-imported file seem to not work (typst)
-- [ ] code in dark mode etc, should invert? problem with dark java?
-- [ ] review authoring
 - [ ] review demo that has too many draggable tests that ended commited?
 - [ ] have a --help
-- [ ] have a --copy that prompts for what to copy (bundle, agents, fonts, typst, etc) and maybe the folder to copy assets to (default assets) (have clean code with some "groups", e.g. fonts (current --copy-fonts) etc)
-
-- [ ] consider using watch instead of watchFile? (will need import rename)
-- [ ] have a sidecar/sidekick view plugin, some small window or embedded view (choice) in which we can persist information (typically notations, overview, whatever, that are not totally mandatory but nice to have in case of screen space)
-- [ ] see slidev studio and some components like slidev/vue bubble (see discord)
-- [ ] drag edit, have a "force to remain on one (or N) line" that during edit will scale the font size to ensure it fits (not live at "runtime", just at edit time)
-- [ ] drag edit, allow ctrl, shift etc modifiers to snap etc (use inkscape convention)
 - [ ] check theme size (top level seem too big compared to bullets and second level bullets somewhare are too small
 - [ ] better sp-anim-shown tagging to avoid squared opacity triggers
-- [ ] cleanup reverse() if not used anymore, yes
 - [ ] if animactiontype not found, should feedback
-- [ ] integrate anims + typst etc from bagging
-- [ ] dev:typst etc, consider delaying/replaying the print of the url after the first compile
+- [ ] check integrated: anims + typst etc from bagging
+- [ ] check integrated: bib could maybe inject hidden inputs? + labels + :has(> :hover) to have mouse hover focusing like :target
+- #anim("-#focus, #formula", at: "0") creates a js error (why? and why not resurfaced?)
+- on reload of the same without at, Uncaught SyntaxError: missing variable name, got string literal _S http://127.0.0.1:9999/slides-purryst.bundle.js:62 xS http://127.0.0.1:9999/slides-purryst.bundle.js:62 <anonymous> http://127.0.0.1:9999/index.html#8/1:667
+- [ ] why is live typst update slow?
+- [ ] Track useless recomputes (loopy + process html only once + overview+liveupate=memhog)
+
+# NEXT2
+
+- [ ] print panel should link to the with-clicks version and back
+- [ ] code in dark mode etc, should invert? problem with dark java?
+- [ ] consider using watch instead of watchFile? (will need import rename)
+- [ ] drag edit, have a "force to remain on one (or N) line" that during edit will scale the font size to ensure it fits (not live at "runtime", just at edit time)
+- [ ] drag edit, allow ctrl, shift etc modifiers to snap etc (use inkscape convention)
+- [ ] cleanup reverse() if not used anymore, yes
+
 - [ ] chunklet have a simple "spacer" chunklet / editable that can be used to tune a left margin or vertically too (typically to offset some math equation with adding "    ")
+- [ ] chunklet allow insert at click location (in the "dom", might be tricky to go back to typst source... but maybe ok for main stuff like which top level)
+- [ ] see slidev studio and some components like slidev/vue bubble (see discord)
+
 - [ ] revamp init script object section data-...
 - [ ] if sp-init found, maybe the include can automatically createSlidesPurryst()  (guard it still, allow setting a thing to disable).... or can the typst generate the proper call to createSlidesPurryst
 - probably need to allow an open conf (authors... presenter... etc), probably ok as pure typst if to json handles all
 - propably distinguish config (really pure deck config like size etc) from metadata? e.g. presenter (mode) vs presenter (who presents)
-
-
 - [ ] drag should accept typical "sel", so that we can tag it (in addition to the default tagging already done)
 
-- [ ] bib could maybe inject hidden inputs? + labels + :has(> :hover) to have mouse hover focusing like :target
+
+
+- [ ] review authoring
+- [ ] have a sidecar/sidekick view plugin, some small window or embedded view (choice) in which we can persist information (typically notations, overview, whatever, that are not totally mandatory but nice to have in case of screen space)
+
 
 
 - [ ] on typst error, if modify causing some reload, then no error shown even if some persists
 
-- [ ] copy-csl (but probably more generic)
-- title should propagate to tab name, also allow tab (for tab name, if provided)
 - [ ] refactor folders: distinguish components (to be used by slide authors) from internal components
 - [ ] emoji combinator
 
 - [ ] typst option to add #slide-bib to all slides (it is hidden if empty anyway)
-- #anim("-#focus, #formula", at: "0") creates a js error (why? and why not resurfaced?)
-- on reload of the same without at, Uncaught SyntaxError: missing variable name, got string literal _S http://127.0.0.1:9999/slides-purryst.bundle.js:62 xS http://127.0.0.1:9999/slides-purryst.bundle.js:62 <anonymous> http://127.0.0.1:9999/index.html#8/1:667
 
 
 - [ ] might get some perf issues if all svg elements get class sp-anim-shown etc (have a way to not recurse?)
@@ -69,7 +74,6 @@
 ## todo v2 (2.0.0) consolidate internals, potential breakage
 
 - [ ] (demo(s)) check overflow (TOC mainly?)
-- [ ] Track useless recomputes (loopy + process html only once + overview+liveupate=memhog)
 - [x] (symlink) when updating, the symlink (slides-purryst) is not updated on run, causing issues, should automatically update (if symlink) and warn it did — done: `reconcileLibLink` in `lib/typst-dev.mjs` checks the link itself (lstat) on each run at the root, in the `.typ`'s folder and in the sandbox; dangling is re-pointed and reported, a real folder (local copy) is left alone, another existing target is kept with a warning (`--force` re-points)
 - [ ] same when adding a file (it is not seen...), typically the bib
 
