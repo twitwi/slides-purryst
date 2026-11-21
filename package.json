@@ -55,6 +55,7 @@
     "vue-tsc": "^3.3.8"
   },
   "dependencies": {
+    "debounce": "^4.0.0",
     "shiki": "^4.3.1",
     "tinykeys": "^4.0.0"
   }

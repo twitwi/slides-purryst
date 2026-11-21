@@ -11,14 +11,13 @@
 - [ ] check integrated: bib could maybe inject hidden inputs? + labels + :has(> :hover) to have mouse hover focusing like :target
 - #anim("-#focus, #formula", at: "0") creates a js error (why? and why not resurfaced?)
 - on reload of the same without at, Uncaught SyntaxError: missing variable name, got string literal _S http://127.0.0.1:9999/slides-purryst.bundle.js:62 xS http://127.0.0.1:9999/slides-purryst.bundle.js:62 <anonymous> http://127.0.0.1:9999/index.html#8/1:667
-- [ ] why is live typst update slow?
+- [ ] why is live typst update slow? -> seems that it is the full content reload on the client side
 - [ ] Track useless recomputes (loopy + process html only once + overview+liveupate=memhog)
 
 # NEXT2
 
 - [ ] print panel should link to the with-clicks version and back
 - [ ] code in dark mode etc, should invert? problem with dark java?
-- [ ] consider using watch instead of watchFile? (will need import rename)
 - [ ] drag edit, have a "force to remain on one (or N) line" that during edit will scale the font size to ensure it fits (not live at "runtime", just at edit time)
 - [ ] drag edit, allow ctrl, shift etc modifiers to snap etc (use inkscape convention)
 - [ ] cleanup reverse() if not used anymore, yes
