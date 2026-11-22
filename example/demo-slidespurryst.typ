@@ -302,35 +302,44 @@
   - move and resize
   - validate by deselecting
   - the changes are saved to the source
-  - as a #component("code", [rbox="..."]) attribute
+  - as a #component("code", [rbox: "..."]) attribute
 
-  #drag(rbox: "1263|393|496|464|31.9")[
+  #drag(rbox: "1101|396|642|283|0")[
     #div(style: "display:inline-block;text-align:center;--eg-hue:270;padding:0.5em 1em;border-radius:6px;background: lch(60 40 var(--eg-hue));")[Draggable box (natural size)]
   ]
 
-  #drag(rbox: "", svg(path("./unrolled-sindy-a.svg"), width: "100%", height: "auto"))
   #pause
 
-  #drag[#div(style: "background: rgb(255 255 0 / 0.5);")[stuff]]
+  #drag[#div(style: "background: rgb(255 255 0 / 0.5);")[stuff (created without rbox, it takes a default position until edited)]]
 
-  #drag(rbox: "862|609|683|354|-15")[
+  #drag(rbox: "862|748|626|215|-15")[
     #div(style: "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;--eg-hue:120;background:lch(60 40 var(--eg-hue));")[One more box (fill and center+vcenter)]
   ]
 ]
 
+
+#import "demo-fragment-func.typ": placed-tag
 #slide[
   == Draggable 2 (test)
 
   Same locations, should not blink, also should move the right one.
 
-  #drag(rbox: "887|284|642|283|0")[
+  #drag(rbox: "1101|396|642|283|0")[
     #div(style: "display:inline-block;text-align:center;--eg-hue:270;padding:0.5em 1em;border-radius:6px;background:lch(90 40 var(--eg-hue));")[Draggable box (natural size)]
   ]
 
-  #drag(rbox: "953|515|892|184|23.8")[
+  #drag(rbox: "931|656|892|184|23.8")[
     #div(style: "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;--eg-hue:120;background:lch(90 40 var(--eg-hue));")[One more box (fill and center+vcenter)]
   ]
 
+  #pause
+  #placed-tag()
+]
+
+#slide[
+  == Draggable 3 (test)
+
+  #placed-tag("Other Tag")
 ]
 
 // ============================================================

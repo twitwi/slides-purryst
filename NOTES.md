@@ -1,7 +1,6 @@
 
 # NEXT1
 
-- [ ] draggable in a function in an typst-imported file seem to not work (typst)
 - [ ] review demo that has too many draggable tests that ended commited?
 - [ ] have a --help
 - [ ] check theme size (top level seem too big compared to bullets and second level bullets somewhare are too small
@@ -13,6 +12,8 @@
 - on reload of the same without at, Uncaught SyntaxError: missing variable name, got string literal _S http://127.0.0.1:9999/slides-purryst.bundle.js:62 xS http://127.0.0.1:9999/slides-purryst.bundle.js:62 <anonymous> http://127.0.0.1:9999/index.html#8/1:667
 - [ ] why is live typst update slow? -> seems that it is the full content reload on the client side
 - [ ] Track useless recomputes (loopy + process html only once + overview+liveupate=memhog)
+- [ ] ^ could pass some exclude list to startTypstDev, for non-main typst process, because if 10 main, 10 start, each recompiles the 9 others on change while they cannot inter-include (I guess)
+- [ ] check why draggable pop up bibliography errors (and  hog memory?)
 
 # NEXT2
 
@@ -187,7 +188,7 @@ src/composables/resolveIncludes.ts:101 — s.querySelectorAll(ofInterest).forEac
 - [ ] (typst) (hard) img/svg find a way in typst to make the paths clickable (to go to source) and at the same time properly relative (so need to pass a path... but loose source line etc)
 - [ ] extensible slide transitions, handling also the case of non-css animations, typically consider a registry of name->animationhandler, that defines the behavior/attrs of Transition
 - [ ] (slidev discord) blackout should not depend on dark/light mode -> currently black, but allow a white version (maybe a small button in the corner, so it allows to draw when on a whiteboard)
-- [ ] (slidev discord) delay for anims
+- [x] (slidev discord) delay for anims
 - [ ] (slidev discord) allow use of v-motion
 - [ ] (slidev discord) allow to play directly the first @anim (at=0?)
 
