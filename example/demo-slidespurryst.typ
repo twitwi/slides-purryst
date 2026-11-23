@@ -126,7 +126,7 @@
     - a documentation
     - an informal test suite
   - This presentation is NOT:
-    - a starter template (use #component("code", [demo-minimal-slidespurr.html]) for that)
+    - a starter template (use #component("code", [pnpm exec sp --copy]) for that)
     - a showcase of the typst version (it is Typst)
     - meant to be visually polished (it illustrates features)
 
