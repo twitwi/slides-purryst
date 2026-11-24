@@ -49,6 +49,19 @@
 .sp-nav-btn.locked { background: var(--sp-accent-light); color: var(--sp-accent); }
 .sp-nav-btn:disabled { opacity: 0.3; cursor: default; }
 
+/* Authoring-mode tools in the nav bar (chunks / dev pane). */
+.sp-nav-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--sp-border);
+  flex-shrink: 0;
+}
+
+.sp-nav-tool-btn {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
 .sp-nav-pills {
   display: flex;
   align-items: flex-end;

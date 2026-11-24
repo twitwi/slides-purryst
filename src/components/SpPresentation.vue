@@ -115,54 +115,85 @@
               <path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
             </svg>
           </button>
-          <button class="sp-nav-btn sp-fullscreen-btn" aria-label="Toggle fullscreen" title="Fullscreen (F)" @click="toggleFullscreen">
+          <button v-if="!isAuthoring" class="sp-nav-btn sp-fullscreen-btn" aria-label="Toggle fullscreen" title="Fullscreen (F)" @click="toggleFullscreen">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
               <path d="M3 3h3M3 13h3M13 3h-3M13 13h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
               <path d="M3 6v4M13 6v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
             </svg>
           </button>
-          <button class="sp-nav-btn" :class="{ active: presenterActive }" aria-label="Toggle presenter" title="Presenter (P)" @click="togglePresenter">
+          <button v-if="!isAuthoring" class="sp-nav-btn" :class="{ active: presenterActive }" aria-label="Toggle presenter" title="Presenter (P)" @click="togglePresenter">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
             <rect x="2" y="3" width="12" height="10" rx="1" stroke="currentColor" stroke-width="1.3" fill="none"/>
             <rect x="5" y="6" width="6" height="4" rx=".5" stroke="currentColor" stroke-width="1" fill="none"/>
             <path d="M6 13v1h4v-1" stroke="currentColor" stroke-width="1.3" fill="none"/>
           </svg>
           </button>
+          <template v-if="isAuthoring">
+            <span class="sp-nav-divider" aria-hidden="true"></span>
+            <button
+              class="sp-nav-btn sp-nav-tool-btn"
+              :class="{ active: spApi.showChunkletsBar }"
+              aria-label="Chunklets"
+              :title="spApi.showChunkletsBar ? 'Hide chunklets' : 'Show chunklets'"
+              @click="toggleChunkBar()"
+            >▤</button>
+            <button
+              class="sp-nav-btn sp-nav-tool-btn"
+              :class="{ active: showDevPane }"
+              aria-label="Dev tools"
+              title="Dev tools"
+              @click="toggleDevPane()"
+            >◇</button>
+          </template>
           <div class="sp-nav-more" ref="moreMenuEl">
-            <button class="sp-nav-btn sp-nav-more-btn" :class="{ active: showMoreMenu }" aria-label="More options" title="More…" @click="showMoreMenu = !showMoreMenu">⋯</button>
+            <button
+              class="sp-nav-btn sp-nav-more-btn"
+              :class="{ active: showMoreMenu || isAuthoring }"
+              aria-label="More options"
+              :title="'More… (' + (isAuthoring ? 'Authoring' : 'Presenting') + ')'"
+              @click="showMoreMenu = !showMoreMenu"
+            >⋯</button>
             <div v-if="showMoreMenu" class="sp-nav-more-menu">
               <button class="sp-nav-more-item" @click="toggleDarkMode(); showMoreMenu = false">
                 <span class="sp-nav-more-icon">{{ darkModeIcon }}</span> {{ darkModeLabel }}
               </button>
               <div class="sp-nav-more-divider"></div>
-              <button class="sp-nav-more-item" @click="toggleDevPane(); showMoreMenu = false">
-                <span class="sp-nav-more-icon">◇</span> Dev tools
-              </button>
-              <button class="sp-nav-more-item" @click="showOverview = !showOverview; showMoreMenu = false">
-                <span class="sp-nav-more-icon">⊞</span> Overview
-              </button>
-              <button class="sp-nav-more-item" :class="{ active: spApi.showChunkletsBar }" @click="toggleChunkBar(); showMoreMenu = false">
-                <span class="sp-nav-more-icon">▤</span> Chunks
-              </button>
-              <div class="sp-nav-more-divider"></div>
-              <button class="sp-nav-more-item" @click="toggleBlackout()">
-                <span class="sp-nav-more-icon sp-nav-more-icon-blackout" :class="{ active: blackout }">●</span> Blackout
-              </button>
-              <div class="sp-nav-more-item sp-nav-more-browse">
-                <button class="sp-nav-more-browse-btn" title="End of previous slide (A)" @click="goToPrevEnd()">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                    <path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                    <path d="M4 3v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                  </svg>
+              <template v-if="isAuthoring">
+                <button class="sp-nav-more-item" @click="spApi.export(); showMoreMenu = false">
+                  <span class="sp-nav-more-icon">↧</span> Export standalone
                 </button>
-                |
-                <button class="sp-nav-more-browse-btn" title="End of next slide (Z)" @click="goToNextEnd()">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                    <path d="M6 13l5-5-5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                    <path d="M12 13V3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                  </svg>
+                <div class="sp-nav-more-divider"></div>
+                <button class="sp-nav-more-item" @click="setNavMode('present')">
+                  <span class="sp-nav-more-icon">▶</span> Presenting mode…
                 </button>
-              </div>
+              </template>
+              <template v-else>
+                <button class="sp-nav-more-item" @click="showOverview = !showOverview; showMoreMenu = false">
+                  <span class="sp-nav-more-icon">⊞</span> Overview
+                </button>
+                <button class="sp-nav-more-item" @click="toggleBlackout()">
+                  <span class="sp-nav-more-icon sp-nav-more-icon-blackout" :class="{ active: blackout }">●</span> Blackout
+                </button>
+                <div class="sp-nav-more-item sp-nav-more-browse">
+                  <button class="sp-nav-more-browse-btn" title="End of previous slide (A)" @click="goToPrevEnd()">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                      <path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                      <path d="M4 3v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                    </svg>
+                  </button>
+                  |
+                  <button class="sp-nav-more-browse-btn" title="End of next slide (Z)" @click="goToNextEnd()">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                      <path d="M6 13l5-5-5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                      <path d="M12 13V3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                    </svg>
+                  </button>
+                </div>
+                <div class="sp-nav-more-divider"></div>
+                <button class="sp-nav-more-item" @click="setNavMode('authoring')">
+                  <span class="sp-nav-more-icon">✎</span> Authoring mode…
+                </button>
+              </template>
             </div>
           </div>
         </div>
@@ -199,7 +230,7 @@
         <button class="sp-chunklets-bar-btn" @click="spApi.showChunkletsBar = !spApi.showChunkletsBar">×</button>
       </div>
 
-      <div class="sp-progress">
+      <div v-if="!isAuthoring" class="sp-progress">
         <div class="sp-progress-bar" :style="{ width: progressPercent + '%' }" />
       </div>
 
@@ -280,7 +311,7 @@ import { getSourceFileFromDOMLocation } from '../composables/resolveIncludes'
 import { useNavigation } from '../composables/useNavigation'
 import { usePresenter } from '../composables/usePresenter'
 import { useScale } from '../composables/useScale'
-import { useStorage } from '../composables/useStorage'
+import { useStorage, type NavMode } from '../composables/useStorage'
 import { useSlideRefinement } from '../composables/useSlideRefinement'
 import { quitDragEditing, onDeckIndexChange, dragSaveState, consumeSavedFlash, isDragEditing } from '../composables/dragEditing'
 import { reconcileOptimistic, lastResolvedTemplate, setOptimisticSnapshotSyncer, optimisticRawSlideSources } from '../composables/optimisticEdits'
@@ -597,6 +628,10 @@ const darkModeIcon = computed(() =>
 
 watch(() => config.darkMode, applyDarkMode, { immediate: true })
 
+// Nav mode is persisted in `sp-config`; present is the default for decks that
+// have never opened authoring mode.
+const isAuthoring = computed(() => config.navMode === 'authoring')
+
 watchEffect(() => {
   spApi.navLocked = config.navLocked
   spApi.currentIndex = currentIndex.value
@@ -804,6 +839,7 @@ const { rebuildKeymap } = useNavigation({
     devPane: showDevPane.value,
     dragging: spApi.dragging,
     goPrompt: showGoPrompt.value,
+    authoring: isAuthoring.value,
   }),
   extraSetups,
 })
@@ -895,6 +931,10 @@ function goToNextEnd() {
 
 function toggleDevPane() {
   showDevPane.value = !showDevPane.value
+}
+
+function setNavMode(mode: NavMode) {
+  config.navMode = mode
 }
 
 function onDocumentClick(e: MouseEvent) {
@@ -1049,6 +1089,28 @@ function cancelChunkletPlacement() {
   spApi.selectedChunklet = null
   dragging.value = false
 }
+
+// Single place for mode-change side effects, so the `…` entries, the dev-pane
+// config control and a restored `sp-config` all behave identically. Kept below
+// the chunklet state: the immediate run may cancel a restored placement.
+watch(() => config.navMode, (mode, previous) => {
+  showMoreMenu.value = false
+  showGoPrompt.value = false
+  showDevPane.value = false
+  if (mode === previous) return
+  if (mode === 'authoring') {
+    showOverview.value = false
+    try { sessionStorage.removeItem('sp-live-overview') } catch {}
+    blackout.value = false
+    syncBlackout(false)
+    // Authoring always opens straight onto the chunklet toolbar.
+    spApi.showChunkletsBar = true
+  } else {
+    quitDragEditing()
+    cancelChunkletPlacement()
+    spApi.showChunkletsBar = false
+  }
+}, { immediate: true })
 
 // While a drag is being edited the deck is not rebuilt (see updateSlides): the
 // latest resolved template is stashed here and flushed once editing ends.

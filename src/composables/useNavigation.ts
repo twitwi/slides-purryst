@@ -34,6 +34,7 @@ export function useNavigation(
       devPane: false,
       dragging: spApi.dragging,
       goPrompt: false,
+      authoring: false,
     })),
     setupFns: allSetups,
   })

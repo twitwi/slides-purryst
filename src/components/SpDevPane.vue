@@ -96,6 +96,7 @@ interface ConfigField {
 
 const configKnownTypes: Record<string, ConfigField> = {
   navLocked: { key: 'navLocked', type: 'boolean' },
+  navMode: { key: 'navMode', type: 'choice', choices: ['present', 'authoring'] },
   overviewScale: { key: 'overviewScale', type: 'number', min: 0.05, max: 0.5, step: 0.01 },
   proMode: { key: 'proMode', type: 'boolean' },
   logSteps: { key: 'logSteps', type: 'boolean' },

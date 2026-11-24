@@ -759,7 +759,9 @@ Definitions live in a `<script type="text/html" id="sp-chunklets">` element:
 - **`params="x,y,w,h"`** — drag to draw a rectangle
 - `$x`, `$y`, `$w`, `$h` are substituted on placement
 
-Toggle the bar with `c`, select a chunklet, then click/drag on the slide.
+Switching to authoring mode turns the bar on automatically (it is visible when
+chunklets are defined); you can also toggle it with `c` or the ▤ button in the
+authoring nav bar. Select a chunklet, then click/drag on the slide.
 
 ### Typst chunklets
 
@@ -898,11 +900,25 @@ available via Vue `provide('sp-api')`.
 | `Home` / `End` | First / last slide |
 | `Escape` | Exit fullscreen / overview / blackout |
 
+`a`/`z`, `p`, `o` and `b` are presentation-only: they do nothing in authoring
+mode, matching the controls hidden there.
+
 **Touch**: swipe left/right on the viewport.
 
-**Nav bar**: bottom center, auto-hides. Shows slide position, prev/next,
-counter (clickable for the Go prompt), fullscreen / presenter / menu buttons,
-and slide "pills". The 🔒 button locks the nav visible (`config.navLocked`).
+**Nav bar**: bottom center, auto-hides. Two modes, switched from **More…**:
+
+| | Presenting (default) | Authoring |
+|---|---|---|
+| Base row | lock, prev/next, counter (click → Go prompt), fullscreen, presenter, `⋯` | lock, prev/next, counter, `⋯` |
+| Direct tools | — | ▤ chunklets, ◇ dev tools |
+| `…` menu | dark mode, overview, blackout, end-of-slide browse, **→ Authoring mode…** | dark mode, export standalone, **→ Presenting mode…** |
+
+Both modes keep the slide pills; authoring drops the progress bar, fullscreen
+and presenter buttons. Entering authoring shows the chunklet toolbar (when
+chunklets are defined), clears overview/blackout and closes the dev pane;
+leaving commits any open drag,
+cancels chunklet placement and closes the menu / go-to prompt. The 🔒 button
+locks the nav visible (`config.navLocked`).
 
 **URL**: `#slide/step` is kept in the hash; `?presenter` opens presenter
 mode; `?print` / `?print?steps` render a printable layout.
@@ -926,6 +942,7 @@ Runtime config is stored in `localStorage` under `sp-config`:
 ```ts
 {
   navLocked: boolean,       // Keep nav bar visible
+  navMode: 'present' | 'authoring', // Nav bar mode (default 'present')
   overviewScale: number,    // 0.05–0.5 (default 0.15)
   proMode: boolean,         // Developer mode
   logSteps: boolean,        // Log step changes in presenter
@@ -952,6 +969,7 @@ Config is reactive and auto-saved. Access via `spApi.config` (`$sp.config`).
 | `effectiveLast` / `effectiveTotal` | Last index / total respecting `fake-end` |
 | `fakeEndIndices` | Indices of fake-end slides |
 | `navLocked` | Nav bar visibility lock |
+| `overview` | Overview visibility (mirrors the local nav state) |
 | `dragging` | True while editing a `<sp-drag>` |
 | `config` | The reactive runtime config (see above) |
 | `showChunkletsBar` | Chunklet toolbar visibility |
@@ -1012,7 +1030,7 @@ api.addKeymapSetup((keymap) => {
 
 `bind(handler, { when?, preventDefault? })` wraps a handler; `when` receives the
 live key context (`dragging`, `overview`, `presenter`, `blackout`, `devPane`,
-`goPrompt`). Setups run in registration order after the default keymap, so a
+`goPrompt`, `authoring`). Setups run in registration order after the default keymap, so a
 plugin can add keys or override existing ones (e.g. replace `ArrowLeft`).
 
 ### 19.4 Anim commands
