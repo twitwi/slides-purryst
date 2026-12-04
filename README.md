@@ -297,7 +297,7 @@ You can also create your own HTML in the `example/` folder.
 
 Freeze at current latest with `github:twitwi/slides-purryst#v2.3.0`
 
-- ... (`next`) — Improve project creation doc and experience (copy init files, compact readme), add `sp` alias for `slides-purryst`, allow draggable in typst imported functions
+- ... (`next`) — Improve project creation doc and experience (copy init files, compact readme), add `sp` alias for `slides-purryst`, allow draggable in typst imported functions, authoring mode
 - **v2.3.0** (`latest`) — Command line improvements (better --copy, assets)
 - **v2.2.0** — Author improvements (css-vars, integrate @viewbox)
 - **v2.1.0** — Improve CLI (multi typ files, --compile)

@@ -17,6 +17,8 @@
 - [ ] ^ could pass some exclude list to startTypstDev, for non-main typst process, because if 10 main, 10 start, each recompiles the 9 others on change while they cannot inter-include (I guess)
 - [ ] check why draggable pop up bibliography errors (and  hog memory?)
 
+- [ ] authoring mode clicking overview might show the slides at its last step,
+
 # NEXT2
 
 - [ ] print panel should link to the with-clicks version and back

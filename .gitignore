@@ -7,3 +7,4 @@ example/demo-slidespurryst.html
 *.tsbuildinfo
 # link
 /slides-purryst
+tmp--*/

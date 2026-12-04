@@ -1,7 +1,8 @@
 // #sp-init: one-stop configuration / init for a deck.
 //
-// Emits a single `<script type="text/html" id="sp-init">` payload consumed by
-// `createSlidesPurryst()` at boot:
+// Emits its parts as pivot fragments consumed by `createSlidesPurryst()` at
+// boot (config as a `script.sp-config` fragment; css/js/js-mounted in the
+// singleton `#sp-init` behavior channel):
 //
 //   - `config`      merges into the "page author" layer of init params (see
 //                   AGENTS.md §1.2). `createSlidesPurryst({...})` wins over it;
@@ -75,12 +76,26 @@
 #let sp-init-defs() = context {
   let it = init-state.get()
   if it == none { return [] }
-  // json.encode would leave `</script` intact and that would terminate the
-  // raw-text <script> element early. Escape `</` -> `<\/` (a valid JSON escape,
-  // so `JSON.parse` on the browser side recovers the original text) so the
-  // payload can never contain a literal `</script`.
-  let safe = json.encode(it).replace("</", "<\\/")
-  html.elem("script", attrs: (type: "text/html", id: "sp-init"))[
-    #text(safe)
-  ]
+  let cfg = it.at("config", default: (:))
+  let css = it.at("css", default: "")
+  let js = it.at("js", default: "")
+  let js-mounted = it.at("js-mounted", default: "")
+  // `json.encode` would leave `</script` intact and that would terminate the
+  // raw-text `<script>` element early. Escape `</` -> `<\/` (a valid JSON escape,
+  // so `JSON.parse` on the browser side recovers the original text).
+  //
+  // Config is emitted as a `script.sp-config` fragment (deep-merged with any
+  // others at boot). Only emitted when non-empty.
+  if cfg.len() > 0 {
+    html.elem("script", attrs: (type: "text/html", class: "sp-config"))[
+      #text(json.encode(cfg).replace("</", "<\\/"))
+    ]
+  }
+  // Behavior channel — the singleton `#sp-init` (`css`, `js`, `js-mounted`; css
+  // until styles become first-class fragments). Only emitted when something set.
+  if css != "" or js != "" or js-mounted != "" {
+    html.elem("script", attrs: (type: "text/html", id: "sp-init"))[
+      #text(json.encode((css: css, js: js, "js-mounted": js-mounted)).replace("</", "<\\/"))
+    ]
+  }
 }

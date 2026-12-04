@@ -109,6 +109,7 @@
   #p(style: "color:#64748b;font-size:0.9em")[Arrow keys or Space to navigate]
 
   NB: this demo file is using Typst
+
 ]
 
 // ============================================================
@@ -845,10 +846,9 @@
     #cat { filter: none !important; }
     .dim { opacity: 0.3; transition: opacity 0.3s; }
   ")
-  #style("} /* hack to unscope */
+  #style("
     @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1, .1); } }
-    .whatev {
-  ")
+  ", scope: "global")
 ]
 
 #slide[

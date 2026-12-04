@@ -78,12 +78,12 @@ export interface SPSlidesOptions {
   activate?: (api: PluginAPI) => void
 }
 
-// Payload of the `<script type="text/html" id="sp-init">` element (emitted by
-// the typst `#sp-init(...)` helper, or hand-written in HTML). `config` merges
-// into the page-author init-param layer; `css` is injected before mount; `js`
-// runs at the very start of createSlidesPurryst(); `jsMounted` runs after mount.
+// Payload of the `<script type="text/html" id="sp-init">` behavior channel
+// (emitted by the typst `#sp-init(...)` helper, or hand-written in HTML). `css`
+// is injected before mount; `js` runs at the very start of createSlidesPurryst();
+// `jsMounted` runs after mount. Deck `config` is NOT here — it lives in
+// `script.sp-config` fragments (read by `getConfig`).
 export interface SpInitPayload {
-  config?: Record<string, unknown>
   css?: string
   js?: string
   jsMounted?: string

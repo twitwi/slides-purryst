@@ -56,18 +56,20 @@ Every feature in this guide is shown for both paths, side by side.
 
 ## 1. Concepts
 
-Slides live in a `<script type="text/html" id="sp-content">` element. This is
-just text — the browser does not render it, the framework reads it at boot:
+Slides live in a `<script type="text/html" class="sp-content">` fragment. This is
+just text — the browser does not render it, the framework reads it at boot. There
+may be **several** `sp-content` fragments (e.g. a generated base plus a local
+patch); they are concatenated in document order:
 
 ```html
-<script type="text/html" id="sp-content">
+<script type="text/html" class="sp-content">
   <sp-slide>
     <h1>Hello</h1>
   </sp-slide>
 </script>
 ```
 
-Inside `#sp-content` you can use:
+Inside the content you can use:
 
 - **Any regular HTML** (headings, lists, tables, `img`, …).
 - **Custom `<sp-*>` elements**: `<sp-slide>`, `<sp-steps>`/`<sp-step>`,
@@ -76,7 +78,7 @@ Inside `#sp-content` you can use:
   slides (persistent headers, footers, controls).
 - **A `<style>` / `<sp-style>`** block for global (or per-slide scoped) CSS.
 
-The markup inside `#sp-content` is **processed at compile time**: steps and
+The content is **processed at compile time**: steps and
 animations are rewritten into `data-sp-*` attributes *before* the slide is
 compiled into a Vue component. This happens once per slide on load, not at
 runtime per keypress.
@@ -97,7 +99,7 @@ anything you can hand-write in HTML can also be produced from Typst.
 </head>
 <body>
   <div id="sp-presentation"></div>
-  <script type="text/html" id="sp-content">
+  <script type="text/html" class="sp-content">
     <sp-slide><h1>Hello world</h1></sp-slide>
   </script>
   <script src="slides-purryst.bundle.js"></script>
@@ -142,7 +144,7 @@ Add more `<sp-slide>` elements, plus a persistent footer via `<sp-before>` /
 `<sp-after>`:
 
 ```html
-<script type="text/html" id="sp-content">
+<script type="text/html" class="sp-content">
   <sp-before>
     <header class="my-logo">My talk</header>
   </sp-before>
@@ -231,19 +233,22 @@ createSlidesPurryst({...})  ← JS, overrides everything below
 `data-sp-init='{...json...}'` blob containing any of them (the blob wins over
 the individual scalars). `createSlidesPurryst({...})` always wins.
 
-### 3.3 `#sp-init` — config / css / js from the page
+### 3.3 `#sp-init` and `sp-config` — config / css / js from the page
 
-Both paths can ship an optional `<script type="text/html" id="sp-init">`
-payload consumed at boot:
+Deck **config** is authored as one or more `<script type="text/html"
+class="sp-config">` JSON fragments, deep-merged at boot (later wins). **Behavior**
+(css / js / js-mounted) rides in the singleton `<script type="text/html"
+id="sp-init">` channel:
 
 ```html
+<script type="text/html" class="sp-config">{"theme": "conference"}</script>
 <script type="text/html" id="sp-init">
-{"config": {"theme": "conference"}, "css": "html { --sp-scale: .9; }",
+{"css": "html { --sp-scale: .9; }",
  "js": "window.__myHooks = {...}", "jsMounted": "console.log(window.__sp__.total)"}
 </script>
 ```
 
-- **`config`** — merges into the page-author layer (see precedence above). A
+- **`config`** (in `sp-config`) — merges into the page-author layer (see precedence above). A
   `title` key is honored at boot: it sets `document.title`. A `tab-title` key
   (or `tabTitle`) takes priority over `title` when present — use it for the
   short browser-tab label (e.g.
@@ -694,22 +699,32 @@ optionally transforms the source before display. A named `header` slot
 
 ## 12. Styling
 
+Author CSS with a native `<style>` element **anywhere** in the content. (`<sp-style>`
+is the old alias for it and still works.) The scope is decided by the nearest
+`<sp-slide>` ancestor, not by the tag name:
+
+- **inside an `<sp-slide>`** → scoped to that slide (via `@scope (.sp-slide-<num>)`).
+- **outside any slide** (top-level, or in `<sp-before>` / `<sp-after>`) → global.
+- **`scope="global"`** → global even when written inside a slide. This is the
+  official "unscope" escape (it replaces the old `} /* hack to unscope */` trick).
+- There is **no `scope="slide"`** — being inside a slide already scopes it. Any
+  other `scope` value is an error.
+
 ### Scoped to a slide
 
 ```html
 <sp-slide>
-  <sp-style>
-    .my-slide h2 { color: var(--sp-accent); }
-  </sp-style>
+  <style>
+    h2 { color: var(--sp-accent); }   /* only this slide's h2 */
+  </style>
 </sp-slide>
 ```
 
-Inside a slide, the CSS is scoped to that slide's `.sp-slide-{num}` class.
+Within the scope, `&` matches the slide element itself at **zero specificity**,
+and `:scope` matches it at `0-1-0` (use `:scope` when you need to outrank a
+framework root rule such as `.sp-slide { padding / background }`):
 
-Within that scope, `&` refers to the slide element itself, so you can target
-or scale the slide without a dedicated class:
-
-```typ
+```typst
 #style("& { --sp-scale: 0.8 }")          // compact a dense slide
 #style("& .cb { font-size: .6em }")      // target the slide's children
 ```
@@ -720,9 +735,8 @@ headings, text, code and math together. This is the per-slide equivalent of the
 
 ### Global
 
-Outside slides (in `<sp-before>`/`<sp-after>`, or top-level in `#sp-content`),
-a `<style>` or `<sp-style>` block is injected globally. This is the right
-place for theme overrides:
+Outside slides (in `<sp-before>` / `<sp-after>`, or top-level in the content), a
+`<style>` is injected globally — the right place for theme overrides:
 
 ```html
 <style>
@@ -732,20 +746,38 @@ place for theme overrides:
 </style>
 ```
 
-**Typst:** `#style("h1 { color: red; }")` emits `<sp-style css="...">`.
+Use `scope="global"` to write a global rule from *inside* a slide (e.g. shared
+`@keyframes`). Note `@keyframes` / `@font-face` / `@property` are name-based and
+are **not** matched by `@scope`, so they stay global even inside a scoped style.
 
-For plain custom-property tweaks, the `css-vars` config (§3.4) is shorter than a
-`:root { … }` block — and note it is applied *inline* on `<html>`, so it wins
-over a `:root { … }` rule like the one above (use `!important`, or declare on a
-descendant, if you need CSS to take precedence).
+**Typst:** `#style(css, scope: "auto" | "global")` — `scope: "slide"` is a Typst
+error.
+
+### Priority (cascade layers)
+
+Framework defaults, global author styles and slide-scoped styles live in three
+cascade layers, ordered low → high:
+
+```
+sp-base  <  sp-global  <  sp-slide
+(framework)  (global)     (in-slide)
+```
+
+So an author rule beats a framework default, and a slide-scoped rule beats a
+global one — **regardless of selector specificity** (`@scope` deliberately adds
+none). `css-vars` is applied *inline* on `<html>` (§3.4), so it still wins over
+all of them. Caveat: `!important` reverses layer order, so a framework
+`!important` rule (e.g. a theme color override) still wins, by design.
+
 
 ## 13. Chunklets (reusable snippets)
 
 Chunklets are reusable content blocks you can drop onto slides from a toolbar.
-Definitions live in a `<script type="text/html" id="sp-chunklets">` element:
+Definitions live in a `<script type="text/html" class="sp-chunklets">` fragment
+(several are allowed; merged by name, later wins):
 
 ```html
-<script type="text/html" id="sp-chunklets">
+<script type="text/html" class="sp-chunklets">
   <sp-chunk name="box" params="x,y,w,h">
     <sp-drag rbox="$x|$y|$w|$h|0">
       <div style="background: var(--sp-accent-soft); padding: 1em;"></div>
@@ -1197,14 +1229,16 @@ src/
 
 When `createSlidesPurryst()` boots:
 
-0. Read the `#sp-init` payload — run its `js`, inject its `css` into `<head>`,
-   merge its `config` into the page-author init-param layer
-   (`createSlidesPurryst` options win over it; it wins over `data-*`; defaults
+0. Read the `#sp-init` behavior channel — run its `js`, inject its `css` into
+   `<head>`. Read the `script.sp-config` fragments, deep-merged (later wins), into
+   the page-author init-param layer
+   (`createSlidesPurryst` options win over them; they win over `data-*`; defaults
    come last). Apply `theme` (`theme-*` class on `<html>`) if set.
-1. Read `#sp-content` text content.
+1. Read the `script.sp-content` fragments — concatenated in document order.
 2. `resolveTopIncludes()` — recursively resolve `<sp-include>` tags in raw HTML.
 3. `extractRawSlideSources()` — save unmodified per-slide HTML for source display.
-4. `fixVoidElementsHtml()` — close void tags (`<sp-anim/>` → `<sp-anim></sp-anim>`).
+4. `fixVoidElementsHtml()` — expand self-closed pivot elements (`<sp-anim/>` →
+   `<sp-anim></sp-anim>`), quote-aware, driven by the registered-component set.
 5. `annotateEditableWithIndex()` — add `:editable-index` to `<sp-slide>`/`<sp-drag>`.
 6. `parseElementToSlides()` — parse DOM into `SlideData[]`.
 7. On each rendered slide (current + preloaded neighbours), run

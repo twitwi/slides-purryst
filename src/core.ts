@@ -17,11 +17,16 @@ import type { SPSlidesOptions, SlideData, SlidesPlugin, SpInitPayload } from './
 import { registry } from './plugin'
 import { parseElementToSlides, parseRawInto, extractRawSlideSources } from './composables/useSlides'
 import { preloadInclude, loadCache, preloadBinary, setCacheIgnore, invalidateByFilename, invalidateTextCache, getCachedInclude } from './composables/includeCache'
-import { fixVoidElementsHtml, annotateEditableWithIndex, wrapEmojisInSvg } from './composables/useSteps'
+import { fixVoidElementsHtml, annotateEditableWithIndex, wrapEmojisInSvg, setSelfClosableTags } from './composables/useSteps'
 import { dragSaveSettled } from './composables/dragEditing'
 import { lastResolvedTemplate } from './composables/optimisticEdits'
 import { resolveTopIncludes } from './composables/resolveIncludes'
-import { parseChunkletsFromText } from './composables/useChunklets'
+import { parseChunkletsFromText, mergeChunkletDefs } from './composables/useChunklets'
+import { processContentStyles } from './composables/styles'
+import {
+  readPayload, getContentHtml, getChunkletFragments, getConfig, getInitEl, deepMerge,
+  extractContentHtml, stripContentForHash,
+} from './composables/payload'
 import { exportStandalone } from './export'
 import './style.css'
 import { addGlobalErrorMessage, clearGlobalErrorMessages } from './composables/globalErrorMessages'
@@ -47,22 +52,10 @@ function resolveEl(el?: string | HTMLElement): HTMLElement | null {
     : (el ?? null)
 }
 
-// Read the payload of a raw-text `<script type="text/html">` or an inert
-// `<template>` uniformly. Scripts hold escaped text (`textContent`); templates
-// hold real elements in a `DocumentFragment` (which has no `innerHTML`), so
-// serialize it through a temporary wrapper.
-function readPayload(el: Element): string {
-  if (el.tagName === 'TEMPLATE') {
-    const div = document.createElement('div')
-    div.append((el as HTMLTemplateElement).content.cloneNode(true))
-    return div.innerHTML
-  }
-  return el.textContent || ''
-}
-
-// Parse the `#sp-init` payload (JSON emitted by the typst `#sp-init(...)`
-// helper, or hand-written). Tolerates both `js-mounted` (kebab, what typst
-// emits) and `jsMounted` (camel, hand-written JSON).
+// Parse the `#sp-init` behavior-channel payload (`js`, `js-mounted`, and `css`
+// until styles become first-class fragments). Tolerates both `js-mounted` (kebab,
+// what typst emits) and `jsMounted` (camel, hand-written JSON). Deck `config` no
+// longer lives here — it is read from `script.sp-config` fragments (`getConfig`).
 function parseInitPayload(text: string): SpInitPayload {
   const t = text.trim()
   if (!t) return {}
@@ -70,7 +63,6 @@ function parseInitPayload(text: string): SpInitPayload {
     const data = JSON.parse(t)
     if (data && typeof data === 'object' && !Array.isArray(data)) {
       return {
-        config: data.config,
         css: data.css,
         js: data.js,
         jsMounted: data['js-mounted'] ?? data.jsMounted,
@@ -95,7 +87,7 @@ function runInitScript(code: string | undefined) {
 function injectInitCss(css: string | undefined) {
   if (!css || !css.trim()) return
   const s = document.createElement('style')
-  s.textContent = css
+  s.textContent = `@layer sp-global { ${css} }`
   document.head.appendChild(s)
   runtimeStyleEls.add(s)
 }
@@ -174,17 +166,24 @@ function readPresentationParams(): Record<string, unknown> {
 }
 
 export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
-  // Early `#sp-init`: run `js` first (may set up globals/hooks), inject `css`
-  // before anything renders, then merge `config` into the page-author layer.
-  const initEl = document.getElementById('sp-init')
+  // Behavior channel (`#sp-init`): run `js` first (may set up globals/hooks),
+  // inject `css` before anything renders. (Deck `config` no longer rides here —
+  // it comes from the `script.sp-config` fragments below.)
+  const initEl = getInitEl()
   const init = initEl ? parseInitPayload(readPayload(initEl)) : {}
   runInitScript(init.js)
   injectInitCss(init.css)
 
-  const pageParams = { ...readPresentationParams(), ...(init.config ?? {}) }
+  // Page-author layer: `data-*` on `#sp-presentation`, then the deep-merged
+  // `sp-config` fragments (later wins). `createSlidesPurryst({...})` wins last.
+  const pageParams = deepMerge(readPresentationParams(), getConfig())
   const resolved = { ...pageParams, ...options }
   const { el, transition, transitionDuration, designWidth, designHeight, author, components, seed, cacheIgnore, plugins, activate, theme, variants, presenter } = resolved
   let slides = resolved.slides
+
+  // Register user components as self-closable before any content is normalized
+  // (the pivot baseline set is always included — see `setSelfClosableTags`).
+  setSelfClosableTags(Object.keys(components ?? {}))
 
   if (theme) applyThemeClass(String(theme))
   if (variants) applyThemeVariants(typeof variants === 'string' ? variants.split(' ') : variants)
@@ -215,20 +214,24 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
   }
   // TODO lifecycle: probably add a initPlugin (or onConfigParsed, cleaner than doing it in activate()) call + later onWillCreateApp?
 
-  const scriptEl = document.getElementById('sp-content') as HTMLScriptElement | null
   const cacheTemplate = document.getElementById('sp-cache') as HTMLTemplateElement | null
   const raw = {} as Record<'before'|'after',string>
 
   let contentRoot: Element | null = null
   const rawSlideSources: string[] = []
-  if (scriptEl) {
-    const rawHtml = scriptEl.textContent || ''
+  let globalCss: string[] = []
+  const rawHtml = getContentHtml()
+  if (rawHtml.trim()) {
     const resolvedHtml = await resolveTopIncludes(rawHtml)
     lastResolvedTemplate.value = resolvedHtml
     rawSlideSources.push(...extractRawSlideSources(resolvedHtml))
     const fixedHtml = wrapEmojisInSvg(annotateEditableWithIndex(fixVoidElementsHtml(resolvedHtml)))
     contentRoot = document.createElement('div')
     contentRoot.innerHTML = fixedHtml
+    // Normalize styles before slides/before/after are serialized: extract global
+    // styles (into the sp-global layer) and convert in-slide `<style>` to the
+    // managed `<sp-style>` marker (scoped via @scope at render time).
+    globalCss = processContentStyles(contentRoot)
   }
 
   if (!slides) {
@@ -253,12 +256,9 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
     parseRawInto(contentRoot, raw)
   }
 
-  const chunkletsEl = document.getElementById('sp-chunklets')
-  if (chunkletsEl?.tagName === 'SCRIPT') {
-    const text = (chunkletsEl as HTMLScriptElement).textContent || ''
-    if (text.trim()) {
-      spApi.chunkletDefs = parseChunkletsFromText(text)
-    }
+  const chunkletDefs = getChunkletFragments().flatMap(t => parseChunkletsFromText(t))
+  if (chunkletDefs.length) {
+    spApi.chunkletDefs = mergeChunkletDefs(chunkletDefs)
   }
 
   // Seed cache entries (`<template data-sp-cache="...">`, emitted by the typst
@@ -273,34 +273,28 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
   })
 
   let globalStyleEls: HTMLStyleElement[] = []
-  function injectGlobalStyles(root: ParentNode) {
-    Array.from(root.children).forEach(el => {
-      if (['sp-style', 'style'].includes(el.tagName.toLowerCase())) {
-        const css = el.getAttribute('css') ?? el.textContent?.trim()
-        if (!css) return
-        const s = document.createElement('style')
-        s.textContent = css
-        document.head.appendChild(s)
-        globalStyleEls.push(s)
-        runtimeStyleEls.add(s)
-      }
-    })
-  }
   function removeGlobalStyles() {
     globalStyleEls.forEach(s => s.remove())
     globalStyleEls = []
   }
-  function reapplyGlobalStyles(html: string) {
+  // Inject global styles into the `sp-global` layer (above framework `sp-base`,
+  // below slide-scoped `sp-slide`). Replaces any previously injected globals.
+  function applyGlobalStyles(cssList: string[]) {
     removeGlobalStyles()
-    const d = document.createElement('div')
-    d.innerHTML = html
-    injectGlobalStyles(d)
+    for (const css of cssList) {
+      if (!css) continue
+      const s = document.createElement('style')
+      s.textContent = `@layer sp-global { ${css} }`
+      document.head.appendChild(s)
+      globalStyleEls.push(s)
+      runtimeStyleEls.add(s)
+    }
   }
 
   if (cacheIgnore) setCacheIgnore(cacheIgnore)
 
   if (contentRoot) {
-    injectGlobalStyles(contentRoot)
+    applyGlobalStyles(globalCss)
     const preloadPromises: Promise<void>[] = []
     contentRoot.querySelectorAll('sp-include').forEach(el => {
       const src = el.getAttribute('src')
@@ -410,7 +404,7 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
       fetch(loc + '?_=' + Date.now())
       .then(r => r.text())
       .then(html => {
-        const nonContentHash = generateHash(html.replace(/<script\s+type="text\/html"\s+id="sp-content">[\s\S]*?<\/script>/, ''))
+        const nonContentHash = generateHash(stripContentForHash(html))
         if (lastNonContentHash !== 0 && lastNonContentHash !== nonContentHash) {
           // will still miss it if the very first modification is in non-content
           window.localStorage.setItem('sp-non-content-hash', nonContentHash.toString())
@@ -422,13 +416,18 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
           return            
         }
         lastNonContentHash = nonContentHash
-        const m = html.match(/<script\s+type="text\/html"\s+id="sp-content">([\s\S]*?)<\/script>/)
-        if (m) {
+        const fragments = extractContentHtml(html)
+        if (fragments.length) {
+          const contentHtml = fragments.join('\n')
           ;(async () => {
-            const resolvedHtml = await resolveTopIncludes(m[1])
+            const resolvedHtml = await resolveTopIncludes(contentHtml)
             clearGlobalErrorMessages()
-            vm.updateSlides?.(resolvedHtml)
-            reapplyGlobalStyles(resolvedHtml)
+            // Same normalization as boot: convert in-slide `<style>` to `<sp-style>`
+            // and pull out globals, then inject the globals into the sp-global layer.
+            const d = document.createElement('div')
+            d.innerHTML = wrapEmojisInSvg(annotateEditableWithIndex(fixVoidElementsHtml(resolvedHtml)))
+            applyGlobalStyles(processContentStyles(d))
+            vm.updateSlides?.(d.innerHTML)
             // The new DOM now reflects the write: show "saved".
             await nextTick()
             dragSaveSettled()

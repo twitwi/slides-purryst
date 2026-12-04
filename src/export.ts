@@ -1,12 +1,24 @@
 import { serializeCache } from './composables/includeCache'
 import { exportInitOptions, runtimeStyleEls } from './sp-api'
 import { fixVoidElementsHtml } from './composables/useSteps'
+import { getContentFragments, getInitEl } from './composables/payload'
+
+// Escape any literal `</script` in a raw-text fragment so it cannot terminate the
+// re-emitted envelope early (the boot pipeline parses the content via innerHTML,
+// where `&lt;` decodes back to `<`). Mirrors the guard in `wrapPage`.
+function guardScriptClose(text: string): string {
+  if (/<\/script/i.test(text)) {
+    console.warn('[slides-purryst] export: content contains a literal "</script"; escaping it.')
+    return text.replace(/<\/script/gi, '&lt;/script')
+  }
+  return text
+}
 
 export async function exportStandalone(): Promise<void> {
-  const contentEl = document.getElementById('sp-content') as HTMLScriptElement | null
-  if (!contentEl) throw new Error('Export failed: #sp-content not found')
+  const contentFragments = getContentFragments()
+  if (contentFragments.length === 0) throw new Error('Export failed: no sp-content fragments found')
 
-  let slidesHtml = contentEl.textContent?.trim() || ''
+  let slidesHtml = contentFragments.join('\n').trim()
   slidesHtml = fixVoidElementsHtml(slidesHtml)
 
   const tmp = document.createElement('div')
@@ -41,7 +53,15 @@ export async function exportStandalone(): Promise<void> {
   })
   const cacheJson = serializeCache()
   const cacheTemplate = `<template id="sp-cache">${cacheJson.replace(/</g, '&lt;')}</template>`
-  const initScript = document.getElementById('sp-init')?.outerHTML ?? ''
+
+  // Copy every fragment kind so the standalone deck reproduces content, config,
+  // chunklet definitions and the behavior channel (chunklets were previously
+  // dropped here — a bug). Raw-text payloads keep their `</` JSON escaping.
+  const chunkletsHtml = Array.from(document.querySelectorAll('script.sp-chunklets'))
+    .map(el => el.outerHTML).join('\n')
+  const configHtml = Array.from(document.querySelectorAll('script.sp-config'))
+    .map(el => el.outerHTML).join('\n')
+  const initScript = getInitEl()?.outerHTML ?? ''
 
   const initOpts: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(exportInitOptions)) {
@@ -63,9 +83,11 @@ ${styles.length ? `<style>\n${styles.join('\n')}\n</style>` : ''}
 </head>
 <body>
 <div id="app"></div>
-<script type="text/html" id="sp-content">
-${slidesHtml}
+<script type="text/html" class="sp-content">
+${guardScriptClose(slidesHtml)}
 </script>
+${chunkletsHtml}
+${configHtml}
 ${cacheTemplate}
 ${initScript}
 <script src="./slides-purryst.bundle.js"></script>

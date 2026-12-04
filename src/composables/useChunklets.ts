@@ -1,7 +1,7 @@
 import type { ChunkDef } from '../types'
 
 // Parse `<sp-chunk>` definitions from the raw text of a
-// `<script type="text/html" id="sp-chunklets">` container. The body is
+// `<script type="text/html" class="sp-chunklets">` container. The body is
 // plain text (no HTML parsing), so Typst snippets may contain `<`, `>`, `&`
 // etc. verbatim.
 export function parseChunkletsFromText(text: string): ChunkDef[] {
@@ -20,6 +20,19 @@ export function parseChunkletsFromText(text: string): ChunkDef[] {
     chunks.push({ name, params, html, kind })
   }
   return chunks
+}
+
+// Merge chunklet definitions across fragments by name: later wins, and a
+// redefinition of an existing name warns (see DECISIONS.md "fragments").
+export function mergeChunkletDefs(defs: ChunkDef[]): ChunkDef[] {
+  const byName = new Map<string, ChunkDef>()
+  for (const def of defs) {
+    if (byName.has(def.name)) {
+      console.warn(`sp-chunklets: duplicate chunklet "${def.name}" — later definition wins`)
+    }
+    byName.set(def.name, def)
+  }
+  return Array.from(byName.values())
 }
 
 export function parseChunklets(root: ParentNode): ChunkDef[] {

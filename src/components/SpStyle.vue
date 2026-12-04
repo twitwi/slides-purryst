@@ -1,12 +1,21 @@
 <script setup lang="ts">
 import { inject, ref, onMounted, onUnmounted, useSlots, type VNode, type Ref } from 'vue'
 
-// This component handle sp-style in sp-slide. Global sp-style / style are handled during parsing (core.ts)
+// Handles `<sp-style>` (the managed marker) rendered inside a slide (or other
+// Vue-compiled content). Author-facing, a plain `<style>` inside a `<sp-slide>`
+// is normalized to `<sp-style>` at parse time (core.ts `processContentStyles`),
+// so it lands here and gets scoped. Global styles are injected separately
+// (core.ts). `<sp-style>` is the deprecated alias for `<style>`; kept so existing
+// decks and the Typst `#style()` helper keep working.
 
 const props = withDefaults(defineProps<{
   css?: string
+  // "global" forces a global (unscoped) style even inside a slide. Anything
+  // else (absent / "auto") scopes to the nearest slide.
+  scope?: string
 }>(), {
   css: '',
+  scope: '',
 })
 
 const slideNum = inject<Ref<number | undefined>>('slideNum', undefined as any)
@@ -24,17 +33,24 @@ function getCss(): string {
   }).join('')
 }
 
-function scopeCss(css: string): string {
+// Scope to the slide via `@scope` (zero added specificity — the `sp-slide`
+// cascade layer, declared above `sp-base`, is what makes author rules win).
+// Outside any slide, or with `scope="global"`, emit a global `sp-global` style.
+function wrapCss(css: string): string {
   const n = slideNum?.value
-  if (n === undefined) return css
-  return `.sp-slide-${n} { ${css} }`
+  if (props.scope === 'global' || n === undefined) {
+    return `@layer sp-global { ${css} }`
+  }
+  return `@layer sp-slide { @scope (.sp-slide-${n}) { ${css} } }`
 }
 
 onMounted(() => {
   const raw = getCss()
   if (!raw) return
   const el = document.createElement('style')
-  el.textContent = scopeCss(raw)
+  const n = slideNum?.value
+  el.setAttribute('data-sp-style', props.scope === 'global' || n === undefined ? 'global' : `slide-${n}`)
+  el.textContent = wrapCss(raw)
   document.head.appendChild(el)
   styleEl.value = el
 })

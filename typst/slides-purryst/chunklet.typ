@@ -6,7 +6,7 @@
 // source; the preprocessor captures the body verbatim and passes it as `src`.
 //
 // At render time, `chunklet-defs()` emits a single
-// `<script type="text/html" id="sp-chunklets">` whose content is the raw
+// `<script type="text/html" class="sp-chunklets">` whose content is the raw
 // `<sp-chunk>` markup (a raw-text element can only contain text children, so
 // the whole markup is emitted as one concatenated string).
 
@@ -31,7 +31,7 @@
   if txt == "" {
     return []
   }
-  html.elem("script", attrs: (type: "text/html", id: "sp-chunklets"))[
+  html.elem("script", attrs: (type: "text/html", class: "sp-chunklets"))[
     #text(txt)
   ]
 }

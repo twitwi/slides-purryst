@@ -1,18 +1,30 @@
-@import './style/common-variables.css';
+/* Cascade layers establish the priority order (low → high):
+ *   sp-base    framework defaults (this bundle) — overridable by author styles
+ *   sp-global  author global styles (`<style>` outside a slide, or scope="global")
+ *   sp-slide   author slide-scoped styles (a `<style>` inside an `<sp-slide>`)
+ * So an author rule wins over a framework default, and a slide-scoped rule wins
+ * over a global one, regardless of selector specificity (`@scope` adds none).
+ * Caveat: `!important` reverses layer order — framework `!important` rules
+ * (e.g. theme color overrides) still win, as they are meant to.
+ * The order statement MUST come before any rule; runtime-injected sp-global /
+ * sp-slide styles follow this declaration. */
+@layer sp-base, sp-global, sp-slide;
 
-@import './style/reset.css';
-@import './style/layout.css';
-@import './style/navigation.css';
-@import './style/transitions.css';
-@import './style/chunklets.css';
-@import './style/anim.css';
-@import './style/presenter.css';
-@import './style/overview.css';
-@import './style/go-prompt.css';
-@import './style/toc.css';
-@import './style/bib.css';
-@import './style/dev-pane.css';
+@import './style/common-variables.css' layer(sp-base);
 
-@import './style/typography.css';
-@import './style/themes.css';
+@import './style/reset.css' layer(sp-base);
+@import './style/layout.css' layer(sp-base);
+@import './style/navigation.css' layer(sp-base);
+@import './style/transitions.css' layer(sp-base);
+@import './style/chunklets.css' layer(sp-base);
+@import './style/anim.css' layer(sp-base);
+@import './style/presenter.css' layer(sp-base);
+@import './style/overview.css' layer(sp-base);
+@import './style/go-prompt.css' layer(sp-base);
+@import './style/toc.css' layer(sp-base);
+@import './style/bib.css' layer(sp-base);
+@import './style/dev-pane.css' layer(sp-base);
+
+@import './style/typography.css' layer(sp-base);
+@import './style/themes.css' layer(sp-base);
 /*@import './style/theme-conference.css';*/

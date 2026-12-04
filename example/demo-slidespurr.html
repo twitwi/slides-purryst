@@ -8,7 +8,7 @@
 </head>
 <body>
 
- <script type="text/html" id="sp-content">
+ <script type="text/html" class="sp-content">
 
   <sp-slide>
     <h1>SlidesPurr(yst)</h1>
@@ -837,16 +837,17 @@ await createSlidesPurryst({
       #cat { filter: none !important; }
       .dim { opacity: 0.3; transition: opacity 0.3s; }
       svg circle { animation: pulseblur 2s ease-in-out infinite; }
-      /* @keyframes cannot be scoped (inside a nesting selector), so they need to be global. */
+      /* `@keyframes` are name-based, not matched by `@scope`, so they live in the
+         global `<style scope="global">` block after the slide. */
       /* we have this in a global tag:
       @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1, .1); } }
       */
     </sp-style>
   </sp-slide>
-  <sp-style is-global>
+  <style scope="global">
     @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1, .1); } }
     @keyframes pulseblur { 0%, 100% { filter: blur(0); } 50% { filter: blur(20px); } }
-  </sp-style>
+  </style>
 
   <sp-slide>
     <h3><code>sp-anim</code> − @play / @pause video</h3>
@@ -1088,7 +1089,7 @@ await createSlidesPurryst({
   </sp-slide>
 
   <!-- global style, you can use style or sp-style but your tools will likely preffer style -->
-  <!-- putting it in the id="sp-content" is better for live reload -->
+  <!-- putting it in the class="sp-content" is better for live reload -->
   <style>
     svg #cat:not(:hover) { filter: blur(5px); }
     svg #cat:hover {
@@ -1140,7 +1141,7 @@ await createSlidesPurryst({
 
 </script>
 
-<script type="text/html" id="sp-chunklets">
+<script type="text/html" class="sp-chunklets">
   <sp-chunk name="greybox" params="x,y,w,h">
     <sp-drag rbox="$x|$y|$w|$h|0">
       <div class="eg-fill" style="background: rgba(128,128,128,0.6); border: 1px solid grey;">

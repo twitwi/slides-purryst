@@ -33,15 +33,12 @@ function parseJumpAt(at: string | null): { relative: boolean; value: number } {
   return { relative: false, value: parseInt(at, 10) }
 }
 
-const VOID_TAGS = 'sp-anim|sp-jump|sp-pause|sp-meanwhile|sp-toc|sp-include|sp-svg|sp-slide-source'
-
-const VOID_SELF_CLOSING_RE = new RegExp(`<(${VOID_TAGS})(\\s[^>]*)?/>`, 'gi')
-
 const EDITABLE_RE = new RegExp(`<(sp-drag|sp-slide)(\\s[^>]*)?(/?)>`, 'gi')
 
-export function fixVoidElementsHtml(html: string): string {
-  return html.replace(VOID_SELF_CLOSING_RE, '<$1$2></$1>')
-}
+// Self-closing normalization lives in a dependency-free module (unit-tested there);
+// re-exported here so existing call sites keep importing it from this module.
+import { fixVoidElementsHtml, setSelfClosableTags } from './selfClosing'
+export { fixVoidElementsHtml, setSelfClosableTags }
 
 export function annotateEditableWithIndex(html: string): string {
   let index = 0

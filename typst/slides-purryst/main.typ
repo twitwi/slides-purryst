@@ -58,7 +58,7 @@
         ]
       ]
       #html.elem("body")[
-        #html.elem("script", attrs: (type: "text/html", id: "sp-content"))[
+        #html.elem("script", attrs: (type: "text/html", class: "sp-content"))[
           #html.elem("sp-before")[]
           #body
         ]
