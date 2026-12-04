@@ -35,11 +35,9 @@ export function createDefaultKeymap(a: NavigationActions): KeymapSetupFn {
     km['ArrowLeft'] = () => a.prev()
     km['ArrowUp'] = () => a.goToPrevBegin()
     km['ArrowDown'] = () => a.goToNextBegin()
-    // Presentation-only keys stay inert in authoring mode: the mode hides
-    // their UI (overview, blackout, presenter, end-of-slide browse) as well.
-    const presentOnly = { when: (ctx: KeyContext) => !ctx.authoring }
-    km['a'] = bind(() => a.goToPrevEnd(), presentOnly)
-    km['z'] = bind(() => a.goToNextEnd(), presentOnly)
+    km['a'] = () => a.goToPrevEnd()
+    km['z'] = () => a.goToNextEnd()
+    km['o'] = () => a.onOverviewToggle?.()
     km['Home'] = () => a.goTo(0)
     km['End'] = () => a.goTo(a.total.value - 1)
 
@@ -59,8 +57,10 @@ export function createDefaultKeymap(a: NavigationActions): KeymapSetupFn {
       a.onBlackoutExit?.()
     }, { preventDefault: false })
 
+    // Presenter and blackout are presentation-only: their controls are hidden
+    // in authoring mode too. `a`/`z`/`o` stay available there.
+    const presentOnly = { when: (ctx: KeyContext) => !ctx.authoring }
     km['p'] = bind(() => a.onPresenterToggle?.(), presentOnly)
-    km['o'] = bind(() => a.onOverviewToggle?.(), presentOnly)
     km['g'] = () => a.onGoPrompt?.()
     km['b'] = bind(() => a.onBlackoutToggle?.(), presentOnly)
     km['d'] = () => a.onDevPaneToggle?.()

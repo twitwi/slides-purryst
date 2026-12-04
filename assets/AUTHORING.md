@@ -900,8 +900,9 @@ available via Vue `provide('sp-api')`.
 | `Home` / `End` | First / last slide |
 | `Escape` | Exit fullscreen / overview / blackout |
 
-`a`/`z`, `p`, `o` and `b` are presentation-only: they do nothing in authoring
-mode, matching the controls hidden there.
+`p` and `b` are presentation-only: they do nothing in authoring mode, matching
+the controls hidden there. `a`/`z` (slide-end browse) and `o` (overview) work in
+both modes even though their buttons live in the presenting `…` menu.
 
 **Touch**: swipe left/right on the viewport.
 
