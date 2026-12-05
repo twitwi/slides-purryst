@@ -17,6 +17,8 @@
 - [ ] check why draggable pop up bibliography errors (and  hog memory?)
 
 - [ ] authoring mode clicking overview might show the slides at its last step,
+- [ ] slide transitions recheck? currently ugly blinky
+- [ ] check bibliography clicking etc
 
 ## NEXT2
 

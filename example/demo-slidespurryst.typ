@@ -118,7 +118,7 @@
 #slide(no-toc: true)[
   = Notes and Disclaimer: welcome to
 
-  #drag(rbox: "1408|33|468|183|0")[
+  #drag(rbox: "1422|31|468|183|0")[
     #img(path("slides-purryst-banner-sticker.svg"))
   ]
 
@@ -147,19 +147,6 @@
 // ============================================================
 #slide(no-toc: true)[
   = Here is TOC (table of contents)
-
-
-  #drag(rbox: "865|631|272|172|-42.3",
-  [#anno(".fit-h")#svg(path("./slides-purryst-banner.svg"))]
-  )
-
-  #drag(rbox: "565|631|272|172|-42.3",
-  anno(".fit-h2", svg(path("./slides-purryst-banner.svg")))
-  )
-
-  #drag(rbox: "265|631|272|172|-42.3",
-  [#anno(".fit-h", svg(path("./slides-purryst-banner.svg")))]
-  )
 
   #toc(end: "2")
 
@@ -606,39 +593,32 @@
   Can be relative: `at: "+N"` forward, `at: "-N"` backward.
   Can be absolute: `at: "N"`.
 
-  #dbox(hue: 300)[Always]
-
-  #jump("+1") #badge("jump +1")
-
-  #dbox(hue: 240)[Step 1]
-
-  #jump("+1") #badge("jump +1")
-
-  #dbox(hue: 120)[Step 2]
-
-  #jump("-2") #badge("jump -2")
-
-  #dbox(hue: 300)[Also always (via -2)]
-
-  #jump("+1") #badge("jump +1")
-
-  #dbox(hue: 240)[Step 1]
-
-  #jump("0") #badge("jump 0")
-
-  #dbox(hue: 300)[Again always (via 0)]
-
-  #jump("+3") #badge("jump +3")
-
-  #dbox(hue: 0)[Step 3]
-
-  #jump("2") #badge("jump 2")
-
-  #dbox(hue: 120)[Step 2]
-
-  #jump("+1") #badge("jump +1")
-
-  #dbox(hue: 0)[Step 3]
+  #div(class: "cols", {
+    dbox(hue: 300)[Always]
+    jump("+1") ; badge("jump +1")
+    dbox(hue: 240)[Step 1]
+    jump("+1") ; badge("jump +1")
+    dbox(hue: 120)[Step 2]
+    component("br", [])
+    component("br", [])
+    jump("-2") ; badge("jump -2")
+    dbox(hue: 300)[Also always (via -2)]
+    jump("+1") ; badge("jump +1")
+    dbox(hue: 240)[Step 1]
+    component("br", [])
+    component("br", [])
+    jump("0") ; badge("jump 0")
+    dbox(hue: 300)[Again always (via 0)]
+    jump("+3") ; badge("jump +3")
+    dbox(hue: 0)[Step 3]
+    component("br", [])
+    component("br", [])
+    jump("2") ; badge("jump 2")
+    dbox(hue: 120)[Step 2]
+    jump("+1") ; badge("jump +1")
+    dbox(hue: 0)[Step 3]
+    style(".cols div { display: inline }")
+  })
 ]
 
 // ============================================================
