@@ -1,4 +1,4 @@
-import { serializeCache } from './composables/includeCache'
+import { serializeCacheEntries } from './composables/includeCache'
 import { exportInitOptions, runtimeStyleEls } from './sp-api'
 import { fixVoidElementsHtml } from './composables/useSteps'
 import { getContentFragments, getInitEl } from './composables/payload'
@@ -51,8 +51,12 @@ export async function exportStandalone(): Promise<void> {
     if (el.hasAttribute('data-vite-dev-id')) return
     styles.push(el.textContent ?? '')
   })
-  const cacheJson = serializeCache()
-  const cacheTemplate = `<template id="sp-cache">${cacheJson.replace(/</g, '&lt;')}</template>`
+  // Emit each live cache entry as its own canonical raw-text script carrier
+  // (`data-sp-cache-kind` routes text vs binary on boot). No wholesale `<`-escaping
+  // of a JSON blob — only the `</script` guard, so the cached HTML round-trips.
+  const cacheScripts = serializeCacheEntries()
+    .map(e => `<script type="text/html" data-sp-cache="${e.key}" data-sp-cache-kind="${e.kind}">\n${guardScriptClose(e.value)}\n</script>`)
+    .join('\n')
 
   // Copy every fragment kind so the standalone deck reproduces content, config,
   // chunklet definitions and the behavior channel (chunklets were previously
@@ -88,7 +92,7 @@ ${guardScriptClose(slidesHtml)}
 </script>
 ${chunkletsHtml}
 ${configHtml}
-${cacheTemplate}
+${cacheScripts}
 ${initScript}
 <script src="./slides-purryst.bundle.js"></script>
 <script>

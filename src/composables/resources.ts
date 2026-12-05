@@ -100,38 +100,25 @@ export function preloadBinary(src: string): Promise<void> {
   return promise
 }
 
-export function serializeCache(): string {
-  const text: Record<string, string> = {}
-  for (const [k, r] of cache) {
-    if (r.value !== undefined) text[k] = r.value
-  }
-  const binary: Record<string, string> = {}
-  for (const [k, r] of binaryCache) {
-    if (r.value !== undefined) binary[k] = r.value
-  }
-  return JSON.stringify({ text, binary })
+export interface SerializableCacheEntry {
+  key: string
+  kind: 'text' | 'binary'
+  value: string
 }
 
-export function loadCache(json: string): void {
-  const data = JSON.parse(json)
-  const now = Date.now()
-  if (data.text) {
-    for (const [k, v] of Object.entries(data.text)) {
-      getCachedInclude(k).value = v as string
-      metaCache.set(k, { size: (v as string).length, timestamp: now })
-    }
-  } else {
-    for (const [k, v] of Object.entries(data)) {
-      getCachedInclude(k).value = v as string
-      metaCache.set(k, { size: (v as string).length, timestamp: now })
-    }
+// Serialize the live include cache as ordered per-entry records, so the
+// standalone export can re-emit each entry as its own canonical
+// `<script type="text/html" data-sp-cache data-sp-cache-kind>` carrier
+// (one format, no whole-blob JSON escaping).
+export function serializeCacheEntries(): SerializableCacheEntry[] {
+  const entries: SerializableCacheEntry[] = []
+  for (const [k, r] of cache) {
+    if (r.value !== undefined) entries.push({ key: k, kind: 'text', value: r.value })
   }
-  if (data.binary) {
-    for (const [k, v] of Object.entries(data.binary)) {
-      getCachedBinary(k).value = v as string
-      metaCache.set(k, { size: (v as string).length, timestamp: now })
-    }
+  for (const [k, r] of binaryCache) {
+    if (r.value !== undefined) entries.push({ key: k, kind: 'binary', value: r.value })
   }
+  return entries
 }
 
 export interface CacheEntry {

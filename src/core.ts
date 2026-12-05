@@ -16,7 +16,7 @@ import SpBib from './components/SpBib.vue'
 import type { SPSlidesOptions, SlideData, SlidesPlugin, SpInitPayload } from './types'
 import { registry } from './plugin'
 import { parseElementToSlides, parseRawInto, extractRawSlideSources } from './composables/useSlides'
-import { preloadInclude, loadCache, preloadBinary, setCacheIgnore, invalidateByFilename, invalidateTextCache, getCachedInclude } from './composables/includeCache'
+import { preloadInclude, preloadBinary, setCacheIgnore, invalidateByFilename, invalidateTextCache, getCachedInclude, getCachedBinary } from './composables/includeCache'
 import { fixVoidElementsHtml, annotateEditableWithIndex, wrapEmojisInSvg, setSelfClosableTags } from './composables/useSteps'
 import { dragSaveSettled } from './composables/dragEditing'
 import { lastResolvedTemplate } from './composables/optimisticEdits'
@@ -214,7 +214,6 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
   }
   // TODO lifecycle: probably add a initPlugin (or onConfigParsed, cleaner than doing it in activate()) call + later onWillCreateApp?
 
-  const cacheTemplate = document.getElementById('sp-cache') as HTMLTemplateElement | null
   const raw = {} as Record<'before'|'after',string>
 
   let contentRoot: Element | null = null
@@ -235,11 +234,6 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
   }
 
   if (!slides) {
-    if (cacheTemplate?.content) {
-      const json = cacheTemplate.content.textContent?.trim()
-      if (json) loadCache(json)
-    }
-
     if (contentRoot) {
       slides = parseElementToSlides(contentRoot)
       if (transition) {
@@ -261,15 +255,18 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
     spApi.chunkletDefs = mergeChunkletDefs(chunkletDefs)
   }
 
-  // Seed cache entries (`<template data-sp-cache="...">`, emitted by the typst
-  // `#cache-defs()`) into the include cache so that `<sp-include src="...">`
-  // resolves without a network fetch, in all modes (dev, export, file://).
-  document.querySelectorAll('template[data-sp-cache]').forEach(t => {
+  // Seed cache entries (`<script type="text/html" data-sp-cache="...">`, emitted
+  // by the typst `#cache-defs()` post-processing and by hand-authored HTML) into
+  // the include cache so that `<sp-include src="...">` resolves without a network
+  // fetch, in all modes (dev, export, file://). `data-sp-cache-kind` routes text
+  // entries to the text cache and binary (data: URL) entries to the binary cache.
+  document.querySelectorAll('script[data-sp-cache]').forEach(t => {
     const src = t.getAttribute('data-sp-cache')
-    const html = readPayload(t).trim()
-    if (src && html) {
-      getCachedInclude(src).value = html
-    }
+    const payload = readPayload(t).trim()
+    if (!src || !payload) return
+    const kind = t.getAttribute('data-sp-cache-kind') ?? 'text'
+    if (kind === 'binary') getCachedBinary(src).value = payload
+    else getCachedInclude(src).value = payload
   })
 
   let globalStyleEls: HTMLStyleElement[] = []

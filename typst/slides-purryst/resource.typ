@@ -14,8 +14,10 @@
 
 #let cache-state = state("sp-cache-entries", ())
 
-#let add-cache-entry(name, body) = {
-  cache-state.update(entries => entries + ((name: name, body: body),))
+// `kind` mirrors the script carrier's `data-sp-cache-kind`: "text" (default,
+// rendered HTML) or "binary" (a data: URL placed into the binary include cache).
+#let add-cache-entry(name, body, kind: "text") = {
+  cache-state.update(entries => entries + ((name: name, body: body, kind: kind),))
   []
 }
 
@@ -34,6 +36,7 @@
   for (i, e) in entries.enumerate() {
     html.elem("template", attrs: (
       "data-sp-cache": e.at("name"),
+      "data-sp-cache-kind": e.at("kind"),
       "data-sp-cache-n": str(i),
     ))[
       #e.at("body")

@@ -36,20 +36,29 @@ export function bibCompactor(override: Partial<BibCompactorOptions> = {}): Slide
     activate(api) {
       const replacements = [...builtinReplacements]
       options.patch(replacements as [string | RegExp, string, string][])
-      document.querySelectorAll<HTMLTemplateElement>('template[data-sp-cache="biblio.html"]').forEach((el) => {
-        const titles = Array.from(el.content.children[0].querySelectorAll('li')).map((el) => el.textContent)
-        let v = el.innerHTML
-        for  (const [from, to] of replacements) {
+      // The bibliography entry rides the canonical `<script type="text/html"
+      // data-sp-cache="biblio.html">` carrier (raw text). Parse its payload to a
+      // live fragment so we can rewrite venue names and set `li` titles, then
+      // serialize back — still before cache seeding, so the compacted HTML is what
+      // lands in the include cache.
+      document.querySelectorAll<HTMLScriptElement>('script[data-sp-cache="biblio.html"]').forEach((el) => {
+        const doc = new DOMParser().parseFromString(el.textContent ?? '', 'text/html')
+        const children = Array.from(doc.body.children[0]?.querySelectorAll('li') ?? [])
+        const titles = children.map((li) => li.textContent)
+        let v = doc.body.innerHTML
+        for (const [from, to] of replacements) {
           if (typeof from === 'string') {
             v = v.replace(new RegExp(from + `([ ,.])`, 'g'), to + '$1')
           } else {
             v = v.replace(from, to)
           }
         }
-        el.innerHTML = v
+        doc.body.innerHTML = v
+        const newLis = Array.from(doc.body.children[0]?.querySelectorAll('li') ?? [])
         titles.forEach((title, index) => {
-          el.content.children[0].querySelectorAll('li')[index].setAttribute('title', title)
+          newLis[index]?.setAttribute('title', title ?? '')
         })
+        el.textContent = doc.body.innerHTML
       })
     }
   }

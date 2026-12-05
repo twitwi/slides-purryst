@@ -817,11 +817,25 @@ a placeholder on the slide and POSTs the substituted snippet (plus the slide's
 ### Cache entries
 
 `#add-cache-entry(name)[body]` registers *rendered* HTML once;
-`#cache-defs()` emits each entry as an inert `<template data-sp-cache="...">`
-element. The engine seeds those into the include cache at boot, so
-`<sp-include src="name">` resolves without a fetch — also in exported /
-`file://` standalone pages. When the preprocessor finds an
+`#cache-defs()` emits each entry. The canonical carrier is a raw-text
+`<script type="text/html" data-sp-cache="name" data-sp-cache-kind="text|binary">`
+element. Typst itself emits `<template data-sp-cache>`, and the build-time
+post-processing rewrites it into the script form; **hand-written HTML should
+write the `<script>` form directly.** The engine seeds these into the include
+cache at boot, so `<sp-include src="name">` resolves without a fetch — also in
+exported / `file://` standalone pages. When the preprocessor finds an
 `#add-cache-entry` and no explicit `#cache-defs()` call, it appends one.
+
+`data-sp-cache-kind` routes the payload: `"text"` (default) seeds the text
+include cache (rendered HTML); `"binary"` seeds the binary cache with a
+`data:` URL (e.g. an image fetched at runtime, re-hidden offline). Hand-written
+form:
+
+```html
+<script type="text/html" data-sp-cache="refs.html" data-sp-cache-kind="text">
+  <section role="doc-bibliography"><ol><li id="k01">…</li></ol></section>
+</script>
+```
 
 ### Bibliographies
 
