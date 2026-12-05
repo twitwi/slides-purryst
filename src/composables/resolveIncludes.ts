@@ -1,8 +1,8 @@
-import { getCachedInclude } from './includeCache'
+import { getResource } from './resources'
 import { annotateEditableWithIndex, fixVoidElementsHtml } from './useSteps'
 
 async function fetchCached(src: string): Promise<string> {
-  const ref = getCachedInclude(src)
+  const ref = getResource(src)
   if (ref.value !== undefined) return ref.value
   try {
     const res = await fetch(src)

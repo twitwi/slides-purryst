@@ -2,7 +2,7 @@
 import { shallowRef, ref, watch, inject, nextTick, defineComponent, defineAsyncComponent, onUnmounted } from 'vue'
 import type { Ref, Component } from 'vue'
 import type { Transformer } from '../types'
-import { getCachedInclude, preloadInclude } from '../composables/includeCache'
+import { getResource, preloadResource } from '../composables/resources'
 import { annotateEditableWithIndex, fixVoidElementsHtml } from '../composables/useSteps'
 import SpAlternatives from './SpAlternatives.vue'
 import SpAnim from './SpAnim.vue'
@@ -89,7 +89,7 @@ function notifyContentLoaded() {
   })
 }
 
-const srcRef = getCachedInclude(props.src)
+const srcRef = getResource(props.src)
 
 watch(srcRef, async (val) => {
   if (val) {
@@ -108,7 +108,7 @@ watch(srcRef, async (val) => {
       reloadTimer.value = null
     }, 500)
     try {
-      await preloadInclude(props.src)
+      await preloadResource(props.src)
     } catch (err: any) {
       error.value = `${err.message} (src: ${props.src})`
       if (reloadTimer.value) {

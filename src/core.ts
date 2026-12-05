@@ -16,7 +16,7 @@ import SpBib from './components/SpBib.vue'
 import type { SPSlidesOptions, SlideData, SlidesPlugin, SpInitPayload } from './types'
 import { registry } from './plugin'
 import { parseElementToSlides, parseRawInto, extractRawSlideSources } from './composables/useSlides'
-import { preloadInclude, preloadBinary, setCacheIgnore, invalidateByFilename, invalidateTextCache, getCachedInclude, getCachedBinary } from './composables/includeCache'
+import { preloadResource, preloadBinaryResource, setResourceIgnore, invalidateResourceByFilename, invalidateTextResources, getResource, getBinaryResource } from './composables/resources'
 import { fixVoidElementsHtml, annotateEditableWithIndex, wrapEmojisInSvg, setSelfClosableTags } from './composables/useSteps'
 import { dragSaveSettled } from './composables/dragEditing'
 import { lastResolvedTemplate } from './composables/optimisticEdits'
@@ -255,18 +255,19 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
     spApi.chunkletDefs = mergeChunkletDefs(chunkletDefs)
   }
 
-  // Seed cache entries (`<script type="text/html" data-sp-cache="...">`, emitted
-  // by the typst `#cache-defs()` post-processing and by hand-authored HTML) into
-  // the include cache so that `<sp-include src="...">` resolves without a network
-  // fetch, in all modes (dev, export, file://). `data-sp-cache-kind` routes text
-  // entries to the text cache and binary (data: URL) entries to the binary cache.
-  document.querySelectorAll('script[data-sp-cache]').forEach(t => {
-    const src = t.getAttribute('data-sp-cache')
+  // Seed resource entries (`<script type="text/html" data-sp-resource="...">`,
+  // emitted by the typst `#resource-defs()` post-processing and by hand-authored
+  // HTML) into the resource cache so that `<sp-include src="...">` resolves
+  // without a network fetch, in all modes (dev, export, file://).
+  // `data-sp-resource-kind` routes text entries to the text cache and binary
+  // (data: URL) entries to the binary cache.
+  document.querySelectorAll('script[data-sp-resource]').forEach(t => {
+    const src = t.getAttribute('data-sp-resource')
     const payload = readPayload(t).trim()
     if (!src || !payload) return
-    const kind = t.getAttribute('data-sp-cache-kind') ?? 'text'
-    if (kind === 'binary') getCachedBinary(src).value = payload
-    else getCachedInclude(src).value = payload
+    const kind = t.getAttribute('data-sp-resource-kind') ?? 'text'
+    if (kind === 'binary') getBinaryResource(src).value = payload
+    else getResource(src).value = payload
   })
 
   let globalStyleEls: HTMLStyleElement[] = []
@@ -288,14 +289,14 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
     }
   }
 
-  if (cacheIgnore) setCacheIgnore(cacheIgnore)
+  if (cacheIgnore) setResourceIgnore(cacheIgnore)
 
   if (contentRoot) {
     applyGlobalStyles(globalCss)
     const preloadPromises: Promise<void>[] = []
     contentRoot.querySelectorAll('sp-include').forEach(el => {
       const src = el.getAttribute('src')
-      if (src) preloadPromises.push(preloadInclude(src))
+      if (src) preloadPromises.push(preloadResource(src))
     })
     const imgSrcs = new Set<string>()
     contentRoot.querySelectorAll<HTMLImageElement>('img[src]').forEach(el => {
@@ -308,9 +309,9 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
     })
     imgSrcs.forEach(src => {
       if (src.match(/\.svg(\?|#|$)/i)) {
-        preloadPromises.push(preloadInclude(src))
+        preloadPromises.push(preloadResource(src))
       } else {
-        preloadPromises.push(preloadBinary(src))
+        preloadPromises.push(preloadBinaryResource(src))
       }
     })
     await Promise.all(preloadPromises)
@@ -395,8 +396,8 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
       // The dev server wrote the source file and is pushing the refresh.
       // Confirmation is delayed until the new content actually lands.
       const filename = (event.data ?? '').trim()
-      if (filename) invalidateByFilename(filename)
-      else invalidateTextCache()
+      if (filename) invalidateResourceByFilename(filename)
+      else invalidateTextResources()
       const loc = window.location.href.substring(0, window.location.href.length - window.location.hash.length)
       fetch(loc + '?_=' + Date.now())
       .then(r => r.text())

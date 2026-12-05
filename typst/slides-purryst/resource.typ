@@ -1,43 +1,45 @@
-// Cache entries for Typst authoring.
+// Resource entries for Typst authoring.
 //
-// A cache entry is a chunk of *rendered* HTML that is registered once and can
+// A resource entry is a chunk of *rendered* HTML that is registered once and can
 // be included later, possibly many times, e.g. inside slides. Definitions are
-// written as `#add-cache-entry("biblio.html")[#bibliography(...)]` anywhere at
+// written as `#add-resource("biblio.html")[#bibliography(...)]` anywhere at
 // the top level of the source.
 //
 // Unlike chunklets (which capture source text verbatim via the preprocessor),
-// the cache captures rendered content: each entry is emitted by `cache-defs()`
-// as an inert `<template data-sp-cache="...">` element, which the engine reads
-// at boot and seeds into the include cache. An entry can then be included with
+// the resource captures rendered content: each entry is emitted by
+// `resource-defs()` as an inert `<template data-sp-resource="...">` element,
+// which the build-time post-processing rewrites into the canonical raw-text
+// `<script type="text/html" data-sp-resource="...">` carrier the engine reads at
+// boot and seeds into the resource cache. An entry can then be included with
 // `<sp-include src="name">` (or the `#slide-bib()` helper for bibliographies),
 // and it resolves from the cache without any network fetch.
 
-#let cache-state = state("sp-cache-entries", ())
+#let resource-state = state("sp-resource-entries", ())
 
-// `kind` mirrors the script carrier's `data-sp-cache-kind`: "text" (default,
-// rendered HTML) or "binary" (a data: URL placed into the binary include cache).
-#let add-cache-entry(name, body, kind: "text") = {
-  cache-state.update(entries => entries + ((name: name, body: body, kind: kind),))
+// `kind` mirrors the script carrier's `data-sp-resource-kind`: "text" (default,
+// rendered HTML) or "binary" (a data: URL placed into the binary resource cache).
+#let add-resource(name, body, kind: "text") = {
+  resource-state.update(entries => entries + ((name: name, body: body, kind: kind),))
   []
 }
 
-// Register a bibliography as a cache entry: `#sp-bibliography(path("demo.bib"))`
+// Register a bibliography as a resource: `#sp-bibliography(path("demo.bib"))`
 // renders the bibliography once; `#slide-bib()` then includes the cached
 // rendering per slide, filtered to the references cited on the current slide.
 // The `bib` argument must be a `path()` value so typst resolves it relative to
 // the *calling* file (paths passed as plain strings would resolve against this
 // module instead).
 #let sp-bibliography(bib, name: "biblio.html", ..args) = {
-  add-cache-entry(name)[#bibliography(bib, ..args)]
+  add-resource(name)[#bibliography(bib, ..args)]
 }
 
-#let cache-defs() = context {
-  let entries = cache-state.get()
+#let resource-defs() = context {
+  let entries = resource-state.get()
   for (i, e) in entries.enumerate() {
     html.elem("template", attrs: (
-      "data-sp-cache": e.at("name"),
-      "data-sp-cache-kind": e.at("kind"),
-      "data-sp-cache-n": str(i),
+      "data-sp-resource": e.at("name"),
+      "data-sp-resource-kind": e.at("kind"),
+      "data-sp-resource-n": str(i),
     ))[
       #e.at("body")
     ]

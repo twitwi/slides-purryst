@@ -37,11 +37,11 @@ export function bibCompactor(override: Partial<BibCompactorOptions> = {}): Slide
       const replacements = [...builtinReplacements]
       options.patch(replacements as [string | RegExp, string, string][])
       // The bibliography entry rides the canonical `<script type="text/html"
-      // data-sp-cache="biblio.html">` carrier (raw text). Parse its payload to a
+      // data-sp-resource="biblio.html">` carrier (raw text). Parse its payload to a
       // live fragment so we can rewrite venue names and set `li` titles, then
-      // serialize back — still before cache seeding, so the compacted HTML is what
-      // lands in the include cache.
-      document.querySelectorAll<HTMLScriptElement>('script[data-sp-cache="biblio.html"]').forEach((el) => {
+      // serialize back — still before resource seeding, so the compacted HTML is what
+      // lands in the resource cache.
+      document.querySelectorAll<HTMLScriptElement>('script[data-sp-resource="biblio.html"]').forEach((el) => {
         const doc = new DOMParser().parseFromString(el.textContent ?? '', 'text/html')
         const children = Array.from(doc.body.children[0]?.querySelectorAll('li') ?? [])
         const titles = children.map((li) => li.textContent)

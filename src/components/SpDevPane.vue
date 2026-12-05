@@ -12,14 +12,14 @@
 
         <section class="sp-dev-section">
           <h3>Live Updates ({{ liveUpdatesCount }})</h3>
-          <h3>Cache ({{ cacheEntries.length }} entries)</h3>
-          <div v-if="cacheEntries.length === 0" class="sp-dev-empty">No cached entries</div>
+          <h3>Resources ({{ resourceEntries.length }} entries)</h3>
+          <div v-if="resourceEntries.length === 0" class="sp-dev-empty">No cached resources</div>
           <table v-else class="sp-dev-table">
             <thead>
               <tr><th>Path</th><th>Size</th><th>Fetched</th><th>Type</th><th></th></tr>
             </thead>
             <tbody>
-              <tr v-for="e in cacheEntries" :key="e.path + e.type">
+              <tr v-for="e in resourceEntries" :key="e.path + e.type">
                 <td class="sp-dev-path" :title="e.path">{{ e.path }}</td>
                 <td class="sp-dev-num">{{ formatSize(e.size) }}</td>
                 <td class="sp-dev-num">{{ formatTime(e.timestamp) }}</td>
@@ -28,8 +28,8 @@
               </tr>
             </tbody>
           </table>
-          <button class="sp-dev-btn" @click="doClearCache" :disabled="cacheEntries.length === 0">
-            Clear Cache
+          <button class="sp-dev-btn" @click="doClearResources" :disabled="resourceEntries.length === 0">
+            Clear Resources
           </button>
         </section>
 
@@ -73,7 +73,7 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
 import { ref, watch, onMounted, onUnmounted } from 'vue'
-import { getCacheEntries, clearCache, removeCacheEntry } from '../composables/includeCache'
+import { getResourceEntries, clearResources, removeResource } from '../composables/resources'
 import { resetConfig, useStorage } from '../composables/useStorage'
 
 const config = useStorage()
@@ -143,13 +143,13 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const cacheEntries = ref(getCacheEntries())
+const resourceEntries = ref(getResourceEntries())
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 
 function startRefresh() {
   stopRefresh()
   refreshTimer = setInterval(() => {
-    cacheEntries.value = getCacheEntries()
+    resourceEntries.value = getResourceEntries()
   }, 1000)
 }
 
@@ -162,7 +162,7 @@ function stopRefresh() {
 
 watch(() => props.visible, (v) => {
   if (v) {
-    cacheEntries.value = getCacheEntries()
+    resourceEntries.value = getResourceEntries()
     startRefresh()
   } else {
     stopRefresh()
@@ -175,14 +175,14 @@ onMounted(() => {
 
 onUnmounted(stopRefresh)
 
-function doClearCache() {
-  clearCache()
-  cacheEntries.value = getCacheEntries()
+function doClearResources() {
+  clearResources()
+  resourceEntries.value = getResourceEntries()
 }
 
 function doRemove(path: string) {
-  removeCacheEntry(path)
-  cacheEntries.value = getCacheEntries()
+  removeResource(path)
+  resourceEntries.value = getResourceEntries()
 }
 
 function doExport() {

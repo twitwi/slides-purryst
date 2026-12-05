@@ -5,7 +5,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { getCachedInclude, preloadInclude, getCachedBinary, preloadBinary } from '../composables/includeCache'
+import { getResource, preloadResource, getBinaryResource, preloadBinaryResource } from '../composables/resources'
 
 const props = withDefaults(defineProps<{
   src: string
@@ -22,20 +22,20 @@ async function resolve() {
   if (src.startsWith('data:') || src.startsWith('blob:')) { resolvedSrc.value = src; return }
 
   if (src.match(/\.svg(\?|#|$)/i)) {
-    const ref = getCachedInclude(src)
+    const ref = getResource(src)
     if (ref.value) { resolvedSrc.value = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(ref.value)}`; return }
     try {
-      await preloadInclude(src)
+      await preloadResource(src)
       if (ref.value) { resolvedSrc.value = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(ref.value)}`; return }
     } catch {}
     resolvedSrc.value = src
     return
   }
 
-  const ref = getCachedBinary(src)
+  const ref = getBinaryResource(src)
   if (ref.value) { resolvedSrc.value = ref.value; return }
   try {
-    await preloadBinary(src)
+    await preloadBinaryResource(src)
     if (ref.value) { resolvedSrc.value = ref.value; return }
   } catch {}
   resolvedSrc.value = src

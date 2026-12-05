@@ -812,27 +812,27 @@ a placeholder on the slide and POSTs the substituted snippet (plus the slide's
 `data-source-line`) to `/__sp_edit`, inserting it into the matching
 `#slide(...)[...]` block in the source.
 
-## 14. Bibliographies & cache entries
+## 14. Bibliographies & resources
 
-### Cache entries
+### Resource entries
 
-`#add-cache-entry(name)[body]` registers *rendered* HTML once;
-`#cache-defs()` emits each entry. The canonical carrier is a raw-text
-`<script type="text/html" data-sp-cache="name" data-sp-cache-kind="text|binary">`
-element. Typst itself emits `<template data-sp-cache>`, and the build-time
+`#add-resource(name)[body]` registers *rendered* HTML once;
+`#resource-defs()` emits each entry. The canonical carrier is a raw-text
+`<script type="text/html" data-sp-resource="name" data-sp-resource-kind="text|binary">`
+element. Typst itself emits `<template data-sp-resource>`, and the build-time
 post-processing rewrites it into the script form; **hand-written HTML should
-write the `<script>` form directly.** The engine seeds these into the include
+write the `<script>` form directly.** The engine seeds these into the resource
 cache at boot, so `<sp-include src="name">` resolves without a fetch — also in
 exported / `file://` standalone pages. When the preprocessor finds an
-`#add-cache-entry` and no explicit `#cache-defs()` call, it appends one.
+`#add-resource` and no explicit `#resource-defs()` call, it appends one.
 
-`data-sp-cache-kind` routes the payload: `"text"` (default) seeds the text
-include cache (rendered HTML); `"binary"` seeds the binary cache with a
-`data:` URL (e.g. an image fetched at runtime, re-hidden offline). Hand-written
+`data-sp-resource-kind` routes the payload: `"text"` (default) seeds the text
+resource cache (rendered HTML); `"binary"` seeds the binary resource cache with
+a `data:` URL (e.g. an image fetched at runtime, re-hidden offline). Hand-written
 form:
 
 ```html
-<script type="text/html" data-sp-cache="refs.html" data-sp-cache-kind="text">
+<script type="text/html" data-sp-resource="refs.html" data-sp-resource-kind="text">
   <section role="doc-bibliography"><ol><li id="k01">…</li></ol></section>
 </script>
 ```
@@ -840,7 +840,7 @@ form:
 ### Bibliographies
 
 ```typst
-#add-cache-entry("biblio.html")[#bibliography(path("demo.bib"))]
+#add-resource("biblio.html")[#bibliography(path("demo.bib"))]
 ```
 
 Renders the bibliography once. Then any slide that cites works:
@@ -852,7 +852,7 @@ Renders the bibliography once. Then any slide that cites works:
 ]
 ```
 
-`#slide-bib()` includes the cached entry with class `sp-bib`; the runtime
+`#slide-bib()` includes the resource entry with class `sp-bib`; the runtime
 refinement (the `bib` slide refinement) tags each entry and the block:
 
 - an entry `li` whose `id` is cited by a **currently step-visible** citation is
@@ -867,7 +867,7 @@ Typst's HTML export marks citations as `a[role="doc-biblioref"][href="#loc-…"]
 and entries as `li#loc-…`, so refinement runs against the live DOM after
 compile — for every rendered slide, in all modes (main, presenter, and
 `?print=slides` / `?print=steps`). `#sp-bibliography(path("demo.bib"))` is
-sugar for `add-cache-entry` + `#bibliography` — pass a `path()` so typst
+sugar for `add-resource` + `#bibliography` — pass a `path()` so typst
 resolves it relative to the calling file.
 
 ### Hand-written bibliographies (no typst)
@@ -1224,7 +1224,7 @@ src/
     useSlideTree.ts      # Heading extraction for TOC
     useSlideRefine.ts    # Slide refinement driver (runtime passes)
     resolveIncludes.ts   # <sp-include> resolution with stack tracking
-    includeCache.ts      # Text + binary include cache
+    resources.ts        # Text + binary resource cache
     useChunklets.ts      # Chunklet parsing + placement
   keymap/
     useKeymap.ts         # Keymap manager
