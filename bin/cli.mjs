@@ -9,67 +9,81 @@ import { handleEdit } from '../lib/edit-handler.mjs'
 import { startTypstDev, ensureTypstLink, libLinkMessage, wrapPage, extractBody } from '../lib/typst-dev.mjs'
 import { sseRegisterClient, sseBroadcast, getTypstErrors } from '../lib/sse.mjs'
 import { pickItems } from '../lib/copy-menu.mjs'
+import { parse, renderHelp, renderVersion } from '../lib/cli-args.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const pkgDir = path.resolve(__dirname, '..')
 const distDir = path.resolve(pkgDir, 'dist')
 
-let root = process.cwd()
-let watchDir = null
-let host = '127.0.0.1'
-let port = 9999
-let specifiedFiles = []
-let toCopy = []
-let linkTypst = false
-let forceCopy = false
-let promptCopy = false
-let autoOpen = true
-let compileOnly = false
+const prog = path.basename(process.argv[1] ?? 'sp')
 
-for (let i = 2; i < process.argv.length; i++) {
-  const arg = process.argv[i]
-  if (arg === '--port' && i + 1 < process.argv.length) {
-    port = parseInt(process.argv[++i], 10)
-  } else if (arg.startsWith('--port=')) {
-    port = parseInt(arg.split('=')[1], 10)
-  } else if (arg === '--host' && i + 1 < process.argv.length) {
-    host = process.argv[++i]
-  } else if (arg.startsWith('--host=')) {
-    host = arg.split('=')[1]
-  } else if (arg === '--watch' && i + 1 < process.argv.length) {
-    watchDir = process.argv[++i]
-  } else if (arg.startsWith('--watch=')) {
-    watchDir = arg.split('=')[1]
-  } else if (arg === '--root' && i + 1 < process.argv.length) {
-    root = path.resolve(process.cwd(), process.argv[++i])
-  } else if (arg.startsWith('--root=')) {
-    root = path.resolve(process.cwd(), arg.split('=')[1])
-  } else if (arg === '--copy-bundle') {
-    toCopy.push('#bundle')
-  } else if (arg === '--copy-agents') {
-    toCopy.push('#agents')
-  } else if (arg === '--copy-fonts') {
-    toCopy.push('#fonts')
-  } else if (arg === '--force') {
-    forceCopy = true
-  } else if (arg === '--copy') {
-    promptCopy = true
-  } else if (arg.startsWith('--copy=')) {
-    // Non-interactive form of --copy: --copy=#fonts,#bundle (the # is optional).
-    // This is how future groups become usable without minting a new flag.
-    for (const spec of arg.slice('--copy='.length).split(/[\s,]+/).filter(Boolean)) {
-      toCopy.push(spec.startsWith('#') ? spec : `#${spec}`)
-    }
-  } else if (arg === '--no-open') {
-    autoOpen = false
-  } else if (arg === '--open') {
-    autoOpen = true
-  } else if (arg === '--link-typst') {
-    linkTypst = true
-  } else if (arg === '--compile') {
-    compileOnly = true
-  } else if (!arg.startsWith('-')) {
-    specifiedFiles.push(arg)
+// The one source of truth for the flags this binary accepts: `parse` maps argv
+// onto options and `renderHelp` renders the --help text from this same table.
+const cliSpec = [
+  { name: '--help', alias: '-h', kind: 'boolean', dest: 'help', help: 'Show this help and exit' },
+  { name: '--version', alias: '-v', kind: 'boolean', dest: 'version', help: 'Show the version and exit' },
+  { name: '--port', alias: '-p', kind: 'string', dest: 'port', default: 9999, help: 'Server port', validate: (v) => /^\d+$/.test(String(v)) },
+  { name: '--host', kind: 'string', dest: 'host', default: '127.0.0.1', help: 'Address to bind' },
+  { name: '--watch', alias: '-w', kind: 'string', dest: 'watch', help: 'Directory to watch for changes' },
+  { name: '--root', alias: '-r', kind: 'string', dest: 'root', help: 'Project root directory' },
+  { name: '--compile', kind: 'boolean', dest: 'compile', help: 'Compile each .typ once, then exit' },
+  { name: '--copy', kind: 'optional-string', dest: 'copy', help: 'Interactive copy selector, or --copy=#group,#group non-interactively' },
+  { name: '--copy-bundle', kind: 'boolean', dest: 'copyBundle', help: 'Copy the frozen framework bundle' },
+  { name: '--copy-agents', kind: 'boolean', dest: 'copyAgents', help: 'Copy AGENTS + AUTHORING docs' },
+  { name: '--copy-fonts', kind: 'boolean', dest: 'copyFonts', help: 'Copy the default font' },
+  { name: '--force', kind: 'boolean', dest: 'force', help: 'Overwrite existing files' },
+  { name: '--link-typst', kind: 'boolean', dest: 'linkTypst', help: 'Link the typst library into the project' },
+  { name: '--open', kind: 'boolean', dest: 'open', default: true, help: 'Open the browser on startup' },
+  { name: '--no-open', kind: 'boolean', dest: 'noOpen', help: 'Do not open the browser' },
+]
+
+let options
+let specifiedFiles
+try {
+  const parsed = parse(process.argv.slice(2), cliSpec)
+  options = parsed.options
+  specifiedFiles = parsed.positionals
+} catch (e) {
+  console.error(`Error: ${e.message}`)
+  console.error(`Try '${prog} --help' for usage.`)
+  process.exit(1)
+}
+
+if (options.help) {
+  console.log(renderHelp(cliSpec, {
+    prog,
+    description: 'Serve a presentation, or --compile a .typ once (files may be .typ or .html).',
+  }))
+  process.exit(0)
+}
+if (options.version) {
+  console.log(renderVersion(prog))
+  process.exit(0)
+}
+
+const o = options
+let root = path.resolve(process.cwd(), o.root ?? '.')
+let watchDir = o.watch ? path.resolve(process.cwd(), o.watch) : null
+let host = o.host
+let port = Number(o.port)
+let toCopy = []
+let linkTypst = o.linkTypst ?? false
+let forceCopy = o.force ?? false
+let promptCopy = false
+let autoOpen = o.noOpen ? false : (o.open ?? true)
+let compileOnly = o.compile ?? false
+
+if (o.copyBundle) toCopy.push('#bundle')
+if (o.copyAgents) toCopy.push('#agents')
+if (o.copyFonts) toCopy.push('#fonts')
+if (o.copy === true) {
+  // Bare --copy: interactive selector (see promptCopy below).
+  promptCopy = true
+} else if (typeof o.copy === 'string' && o.copy) {
+  // Non-interactive form of --copy: --copy=#fonts,#bundle (the # is optional).
+  // This is how future groups become usable without minting a new flag.
+  for (const spec of o.copy.split(/[\s,]+/).filter(Boolean)) {
+    toCopy.push(spec.startsWith('#') ? spec : `#${spec}`)
   }
 }
 

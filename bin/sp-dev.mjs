@@ -1,34 +1,59 @@
 #!/usr/bin/env node
 
 import { createServer, loadConfigFromFile, mergeConfig } from 'vite'
-import { resolve, dirname } from 'path'
+import { resolve, dirname, basename } from 'path'
 import { fileURLToPath } from 'url'
 import { startTypstDev, wrapPage, extractBody } from '../lib/typst-dev.mjs'
+import { parse, renderHelp, renderVersion } from '../lib/cli-args.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const pkgDir = resolve(__dirname, '..')
 
-let watchDir = '.'
-let rootDir = '.'
-let host = '127.0.0.1'
-let port = 9999
-let fileArgs = []
-let autoOpen = true
+const prog = basename(process.argv[1] ?? 'sp-dev')
 
-for (let i = 2; i < process.argv.length; i++) {
-  const arg = process.argv[i]
-  if (arg === '--port' && i + 1 < process.argv.length) port = parseInt(process.argv[++i], 10)
-  else if (arg.startsWith('--port=')) port = parseInt(arg.split('=')[1], 10)
-  else if (arg === '--host' && i + 1 < process.argv.length) host = process.argv[++i]
-  else if (arg.startsWith('--host=')) host = arg.split('=')[1]
-  else if (arg === '--watch' && i + 1 < process.argv.length) watchDir = process.argv[++i]
-  else if (arg.startsWith('--watch=')) watchDir = arg.split('=')[1]
-  else if (arg === '--root' && i + 1 < process.argv.length) rootDir = process.argv[++i]
-  else if (arg.startsWith('--root=')) rootDir = arg.split('=')[1]
-  else if (arg === '--open') autoOpen = true
-  else if (arg === '--no-open') autoOpen = false
-  else if (!arg.startsWith('-')) fileArgs.push(arg)
+// Subset of the flags the static `cli.mjs` serves: sp-dev only needs the server
+// knobs plus help/version. Kept as its own table so help stays accurate here.
+const devSpec = [
+  { name: '--help', alias: '-h', kind: 'boolean', dest: 'help', help: 'Show this help and exit' },
+  { name: '--version', alias: '-v', kind: 'boolean', dest: 'version', help: 'Show the version and exit' },
+  { name: '--port', alias: '-p', kind: 'string', dest: 'port', default: 9999, help: 'Server port', validate: (v) => /^\d+$/.test(String(v)) },
+  { name: '--host', kind: 'string', dest: 'host', default: '127.0.0.1', help: 'Address to bind' },
+  { name: '--watch', alias: '-w', kind: 'string', dest: 'watch', help: 'Directory to watch for changes' },
+  { name: '--root', alias: '-r', kind: 'string', dest: 'root', help: 'Project root directory' },
+  { name: '--open', kind: 'boolean', dest: 'open', default: true, help: 'Open the browser on startup' },
+  { name: '--no-open', kind: 'boolean', dest: 'noOpen', help: 'Do not open the browser' },
+]
+
+let options
+let fileArgs
+try {
+  const parsed = parse(process.argv.slice(2), devSpec)
+  options = parsed.options
+  fileArgs = parsed.positionals
+} catch (e) {
+  console.error(`Error: ${e.message}`)
+  console.error(`Try '${prog} --help' for usage.`)
+  process.exit(1)
 }
+
+if (options.help) {
+  console.log(renderHelp(devSpec, {
+    prog,
+    description: 'Vite-based dev server with live typst compilation (files may be .typ or .html).',
+  }))
+  process.exit(0)
+}
+if (options.version) {
+  console.log(renderVersion(prog))
+  process.exit(0)
+}
+
+const o = options
+let watchDir = o.watch ?? '.'
+let rootDir = o.root ?? '.'
+let host = o.host
+let port = Number(o.port)
+let autoOpen = o.noOpen ? false : (o.open ?? true)
 
 // --- Typst compilation (shared pipeline) ---
 // Each .typ entry point gets its own isolated startTypstDev pipeline.
