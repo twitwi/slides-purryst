@@ -1,13 +1,13 @@
 
-# NEXT1
+## NEXT1
 
-- [ ] review demo that has too many draggable tests that ended commited?
+- [ ] review demo that has too many draggable tests that ended committed?
 - [ ] have a --help
-- [ ] check theme size (top level seem too big compared to bullets and second level bullets somewhare are too small
+- [ ] check theme size (top level seem too big compared to bullets and second level bullets somewhat are too small
 - [ ] better sp-anim-shown tagging to avoid squared opacity triggers
 - [ ] if animactiontype not found, should feedback
 - [ ] check integrated: anims + typst etc from bagging
-- [ ] check integrated: bib could maybe inject hidden inputs? + labels + :has(> :hover) to have mouse hover focusing like :target
+- [ ] check integrated: bib could maybe inject hidden inputs? + labels + :has(> :hover) to have mouse hover focusing like :target + bib interfers with inserting chunks?
 - #anim("-#focus, #formula", at: "0") creates a js error (why? and why not resurfaced?)
 - on reload of the same without at, Uncaught SyntaxError: missing variable name, got string literal _S http://127.0.0.1:9999/slides-purryst.bundle.js:62 xS http://127.0.0.1:9999/slides-purryst.bundle.js:62 <anonymous> http://127.0.0.1:9999/index.html#8/1:667
 
@@ -19,7 +19,7 @@
 
 - [ ] authoring mode clicking overview might show the slides at its last step,
 
-# NEXT2
+## NEXT2
 
 - [ ] print panel should link to the with-clicks version and back
 - [ ] code in dark mode etc, should invert? problem with dark java?
@@ -34,7 +34,7 @@
 - [ ] revamp init script object section data-...
 - [ ] if sp-init found, maybe the include can automatically createSlidesPurryst()  (guard it still, allow setting a thing to disable).... or can the typst generate the proper call to createSlidesPurryst
 - probably need to allow an open conf (authors... presenter... etc), probably ok as pure typst if to json handles all
-- propably distinguish config (really pure deck config like size etc) from metadata? e.g. presenter (mode) vs presenter (who presents)
+- probably distinguish config (really pure deck config like size etc) from metadata? e.g. presenter (mode) vs presenter (who presents)
 - [ ] drag should accept typical "sel", so that we can tag it (in addition to the default tagging already done)
 
 
@@ -58,13 +58,13 @@
 - [ ] to document: the fact that #svg can take a string or a typst path() (needed for non-html output)
 - [ ] perf: should parse html only once per slide, and for the overview, do render, capture as png (possible ?), do it slide by slide so we never have all slides rendered at once (need png cache busting if theme changes)
 
-# while rationalizing
+## while rationalizing
 
 - [ ] can typst chunklets be generated without preprocess? same for cache? same for config? do we need to remove comments, do we risk loosing new lines like that?
 - [ ] due to duplication, the emoji are (probably) not replaced in an included file
 
 
-# todo rationalize parsing etc
+## todo rationalize parsing etc
 
 - [ ] rationalize processing steps (typst preprocess, typst, html reformat, sp-content parsing, slide html parsing, more?)
 - [ ] check the use of wrapPage because this might be duplicate? one might want to have a custom main.typ like and keep its stuff...
