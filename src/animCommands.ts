@@ -25,8 +25,6 @@ export interface AnimCommandHandler {
 
 export interface ActionTypeHandler {
   apply(container: Element, action: AnimAction, fast?: boolean): void
-  //TODO REMOVE REVERSE
-  reverse(container: Element, action: AnimAction): void
   init?(container: Element, action: AnimAction): void
 }
 
@@ -65,12 +63,6 @@ const builtinActionTypes: Record<string, ActionTypeHandler> = {
         el.classList.remove('sp-anim-hidden')
       }
     },
-    reverse(container, action: ActionWithSelector) {
-      for (const el of container.querySelectorAll<HTMLElement>(action.selector)) {
-        el.classList.add('sp-anim-hidden')
-        el.classList.remove('sp-anim-shown')
-      }
-    },
     init(container, action: ActionWithSelector) {
       for (const el of container.querySelectorAll<HTMLElement>(action.selector)) {
         el.setAttribute('data-sp-animated', 'true')
@@ -86,12 +78,6 @@ const builtinActionTypes: Record<string, ActionTypeHandler> = {
         el.classList.remove('sp-anim-shown')
       }
     },
-    reverse(container, action: ActionWithSelector) {
-      for (const el of container.querySelectorAll<HTMLElement>(action.selector)) {
-        el.classList.add('sp-anim-shown')
-        el.classList.remove('sp-anim-hidden')
-      }
-    },
     init(container, action: ActionWithSelector) {
       for (const el of container.querySelectorAll<HTMLElement>(action.selector)) {
         el.setAttribute('data-sp-animated', 'true')
@@ -102,15 +88,9 @@ const builtinActionTypes: Record<string, ActionTypeHandler> = {
   },
   addClass: {
     apply(container, action: AnimActionWithClass) {
-      if (!action.className) "return"
-      for (const el of container.querySelectorAll<HTMLElement>(action.selector)) {
-        el.classList.add(action.className)
-      }
-    },
-    reverse(container, action: AnimActionWithClass) {
       if (!action.className) return
       for (const el of container.querySelectorAll<HTMLElement>(action.selector)) {
-        el.classList.remove(action.className)
+        el.classList.add(action.className)
       }
     },
     init(container, action: AnimActionWithClass) {
@@ -126,12 +106,6 @@ const builtinActionTypes: Record<string, ActionTypeHandler> = {
       if (!action.className) return
       for (const el of container.querySelectorAll<HTMLElement>(action.selector)) {
         el.classList.remove(action.className)
-      }
-    },
-    reverse(container, action: AnimActionWithClass) {
-      if (!action.className) return
-      for (const el of container.querySelectorAll<HTMLElement>(action.selector)) {
-        el.classList.add(action.className)
       }
     },
     init(container, action: AnimActionWithClass) {
@@ -151,11 +125,6 @@ const builtinActionTypes: Record<string, ActionTypeHandler> = {
         el.play().catch(() => {})
       }
     },
-    reverse(container, action: ActionWithSelector) {
-      for (const el of container.querySelectorAll<HTMLVideoElement>(action.selector)) {
-        el.pause()
-      }
-    },
     init(container, action: ActionWithSelector) {
       for (const el of container.querySelectorAll<HTMLVideoElement>(action.selector)) {
         el.pause()
@@ -167,11 +136,6 @@ const builtinActionTypes: Record<string, ActionTypeHandler> = {
     apply(container, action: ActionWithSelector) {
       for (const el of container.querySelectorAll<HTMLVideoElement>(action.selector)) {
         el.pause()
-      }
-    },
-    reverse(container, action: ActionWithSelector) {
-      for (const el of container.querySelectorAll<HTMLVideoElement>(action.selector)) {
-        el.play().catch(() => {})
       }
     },
     init(container, action: ActionWithSelector) {

@@ -25,7 +25,6 @@
 - [ ] code in dark mode etc, should invert? problem with dark java?
 - [ ] drag edit, have a "force to remain on one (or N) line" that during edit will scale the font size to ensure it fits (not live at "runtime", just at edit time)
 - [ ] drag edit, allow ctrl, shift etc modifiers to snap etc (use inkscape convention)
-- [ ] cleanup reverse() if not used anymore, yes
 
 - [ ] chunklet have a simple "spacer" chunklet / editable that can be used to tune a left margin or vertically too (typically to offset some math equation with adding "    ")
 - [ ] chunklet allow insert at click location (in the "dom", might be tricky to go back to typst source... but maybe ok for main stuff like which top level)
@@ -77,7 +76,6 @@
 ## todo v2 (2.0.0) consolidate internals, potential breakage
 
 - [ ] (demo(s)) check overflow (TOC mainly?)
-- [x] (symlink) when updating, the symlink (slides-purryst) is not updated on run, causing issues, should automatically update (if symlink) and warn it did — done: `reconcileLibLink` in `lib/typst-dev.mjs` checks the link itself (lstat) on each run at the root, in the `.typ`'s folder and in the sandbox; dangling is re-pointed and reported, a real folder (local copy) is left alone, another existing target is kept with a warning (`--force` re-points)
 - [ ] same when adding a file (it is not seen...), typically the bib
 
 ## TODO v3 (3.0.0) (polish and plugins?)
@@ -191,7 +189,6 @@ src/composables/resolveIncludes.ts:101 — s.querySelectorAll(ofInterest).forEac
 - [ ] (typst) (hard) img/svg find a way in typst to make the paths clickable (to go to source) and at the same time properly relative (so need to pass a path... but loose source line etc)
 - [ ] extensible slide transitions, handling also the case of non-css animations, typically consider a registry of name->animationhandler, that defines the behavior/attrs of Transition
 - [ ] (slidev discord) blackout should not depend on dark/light mode -> currently black, but allow a white version (maybe a small button in the corner, so it allows to draw when on a whiteboard)
-- [x] (slidev discord) delay for anims
 - [ ] (slidev discord) allow use of v-motion
 - [ ] (slidev discord) allow to play directly the first @anim (at=0?)
 
