@@ -297,7 +297,8 @@ You can also create your own HTML in the `example/` folder.
 
 Freeze at current latest with `github:twitwi/slides-purryst#v2.3.0`
 
-- ... (`next v3.0.0`) — Improve project creation doc and experience (copy init files, compact readme), add `sp` alias for `slides-purryst`, allow draggable in typst imported functions, authoring mode, html format consolidation (resources/cache, ...)
+- ... (`next v3.0.0`) — Improve project creation doc and experience (copy init files, compact readme), add `sp` alias for `slides-purryst`, allow draggable in typst imported functions, authoring mode, html format consolidation (resources/cache, ...).
+  - **Breaking:** the intermediate/html format has been updated.
 - **v2.3.0** (`latest`) — Command line improvements (better --copy, assets)
 - **v2.2.0** — Author improvements (css-vars, integrate @viewbox)
 - **v2.1.0** — Improve CLI (multi typ files, --compile)
@@ -332,4 +333,5 @@ animation spec syntax, all `sp-*` components, navigation, presenter mode,
 chunklets, plugins, and architecture.
 
 [AGENTS.md](AGENTS.md) holds the working rules for AI agents and contributors.
-[docs/pipeline.md](docs/pipeline.md) describes the internal server-side pipeline.
+[docs/pipeline.md](docs/pipeline.md) describes the internal server-side and browser pipeline end-to-end.
+[docs/process.md](docs/process.md) explains the conceptual design and each stage's rationale plus extension points.

@@ -61,7 +61,7 @@ Here are the steps and the rationale of having them:
     - NB
         - Includes (at top level) are handled recursively, producing a "resolved HTML".
         - At this step, the resolved HTML is also parsed a list of "raw slide source". These raw sources are used for slides that want to display their source (like in the demo).
-        - At this step, SlidesPurryst also extracts chunks and cache entries from the input file.
+        - At this step, SlidesPurryst also extracts chunks and resource entries from the input file.
         - It adds information for edit features (typically for non-typst, it annotates every editable with a unique number)
     - Extension point
         - currently none, but maybe to be exposed to plugins (a typical case is the current built-in that wraps emojis in svg, that we might want to disable etc), the actual extension is quite advanced (kind of preparser)
@@ -82,7 +82,7 @@ Here are the steps and the rationale of having them:
         - We want to allow templating and dynamic content (within a slide) so we use the vue framework.
     - NB
         - This is done by the `SpSlide.vue` component which is not handling directly the `<sp-slide>` from source but rather working with SlideData.
-        - The vue components are handling most of the implementation beyond this point. Typically, `<sp-include>` within a slide (not top level) is handled by the `SpInclude` which does a cache query / fetch request.
+        - The vue components are handling most of the implementation beyond this point. Typically, `<sp-include>` within a slide (not top level) is handled by the `SpInclude` which does a resource-cache query / fetch request.
         - While it is possible to create a reactive slide with vue based on the current state of the slide, note that the animation framework uses pure DOM-based construct, the vue part is just seen as a content generator.
     - Extension point
         - Custom user components (or from plugins) can also be used within a slide.

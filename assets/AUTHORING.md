@@ -39,7 +39,7 @@ Every feature in this guide is shown for both paths, side by side.
   - [11. Showing slide source](#11-showing-slide-source)
   - [12. Styling](#12-styling)
   - [13. Chunklets (reusable snippets)](#13-chunklets-reusable-snippets)
-  - [14. Bibliographies & cache entries](#14-bibliographies--cache-entries)
+  - [14. Bibliographies & resources](#14-bibliographies--resources)
   - [15. Vue components in slides](#15-vue-components-in-slides)
 - [Part III — Presenting](#part-iii--presenting)
   - [16. Navigation](#16-navigation)
@@ -611,9 +611,9 @@ Images with caching; SVGs are inlined as data URIs, non-SVG as blobs. Props:
 
 ### Caching
 
-`<sp-include src="...">` resolves from an include cache. Under Typst, cache
-entries (see §14) seed that cache so includes resolve with **no network fetch**
-in every mode (dev, export, `file://`).
+`<sp-include src="...">` resolves from a resource cache. Under Typst,
+resource entries (see §14) seed that cache so includes resolve with **no
+network fetch** in every mode (dev, export, `file://`).
 
 ## 9. Draggable elements
 
