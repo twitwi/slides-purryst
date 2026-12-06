@@ -111,9 +111,3 @@ export function extractContentHtml(html: string): string[] {
   return out
 }
 
-/** The page HTML with all content fragments removed (for the live-reload
- *  non-content hash: edits to slide content must not count as a structural
- *  change that forces a full reload). */
-export function stripContentForHash(html: string): string {
-  return html.replace(new RegExp(CONTENT_SCRIPT_RE.source, 'gi'), '')
-}

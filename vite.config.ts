@@ -2,9 +2,40 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import dts from 'vite-plugin-dts'
 import { resolve } from 'path'
-import { watch } from 'fs'
+import { watch, readFileSync, readdirSync } from 'fs'
 import { handleEdit } from './lib/edit-handler.mjs'
 import { sseRegisterClient, sseBroadcast, getTypstErrors } from './lib/sse.mjs'
+
+// The dev server decides whether a live change is content-only (patch the live
+// DOM in place) or structural (ask the client for a full reload). It compares
+// the file it is about to broadcast with the version it last broadcast, so the
+// baseline is always what the browser last loaded — it can never go stale the
+// way a localStorage copy can across sessions/decks.
+const CONTENT_SCRIPT_RE =
+  /<script\b[^>]*\bclass\s*=\s*"[^"]*\bsp-content\b[^"]*"[^>]*>[\s\S]*?<\/script>/gi
+
+function nonContentHash(html: string): number {
+  const stripped = html.replace(new RegExp(CONTENT_SCRIPT_RE.source, 'gi'), '')
+  let hash = 0
+  for (const char of stripped) {
+    hash = (hash << 5) - hash + char.charCodeAt(0)
+    hash |= 0
+  }
+  return hash
+}
+
+function eachHtmlFile(dir: string, visit: (file: string) => void, depth = 0): void {
+  if (depth > 8) return
+  let entries
+  try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return }
+  for (const entry of entries) {
+    const name = entry.name
+    if (name.startsWith('.') || name.startsWith(',,') || name === 'node_modules' || name === 'dist') continue
+    const file = resolve(dir, name)
+    if (entry.isDirectory()) eachHtmlFile(file, visit, depth + 1)
+    else if (entry.isFile() && name.endsWith('.html')) visit(file)
+  }
+}
 
 export default defineConfig(({ mode }) => {
   const isProd = mode === 'production'
@@ -60,6 +91,14 @@ export default defineConfig(({ mode }) => {
           })
 
           let timer: ReturnType<typeof setTimeout> | null = null
+          // Baseline for the "did the non-content part change?" check. Seeded
+          // from the files already on disk so the first live change after start
+          // is classified correctly; files generated later are added lazily on
+          // their first change (as a plain `update`, never a spurious reload).
+          const lastNonContentHash = new Map<string, number>()
+          eachHtmlFile(watchDir, (file) => {
+            try { lastNonContentHash.set(file, nonContentHash(readFileSync(file, 'utf-8'))) } catch {}
+          })
           //console.log("WATCHING "+htmlFile)
           watch(watchDir, { recursive: true }, (...o) => {
             //console.log("CHANGED ", ...o)
@@ -73,6 +112,21 @@ export default defineConfig(({ mode }) => {
             if (changed.endsWith('.typ')) return
             if (timer) clearTimeout(timer)
             timer = setTimeout(() => {
+              if (changed.endsWith('.html')) {
+                const file = resolve(watchDir, changed)
+                let html: string | null = null
+                try { html = readFileSync(file, 'utf-8') } catch {}
+                if (html != null) {
+                  const hash = nonContentHash(html)
+                  const previous = lastNonContentHash.get(file)
+                  lastNonContentHash.set(file, hash)
+                  // A structural change (head, config, wrapper, chunklet defs,
+                  // …) cannot be patched into the live DOM, so ask for a full
+                  // reload. Content-only changes keep the fast in-place path.
+                  sseBroadcast(previous !== undefined && previous !== hash ? 'reload' : 'update', changed)
+                  return
+                }
+              }
               sseBroadcast('update', changed)
             }, 40)
           })

@@ -25,7 +25,7 @@ import { parseChunkletsFromText, mergeChunkletDefs } from './composables/useChun
 import { processContentStyles } from './composables/styles'
 import {
   readPayload, getContentHtml, getChunkletFragments, getConfig, getInitEl, deepMerge,
-  extractContentHtml, stripContentForHash,
+  extractContentHtml,
 } from './composables/payload'
 import { exportStandalone } from './export'
 import './style.css'
@@ -381,16 +381,18 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
 
   if (typeof EventSource !== 'undefined') {
     const es = new EventSource('/__sp_events')
-    const generateHash = (s: string) => {
-      let hash = 0
-      for (const char of s) {
-        hash = (hash << 5) - hash + char.charCodeAt(0)
-        hash |= 0
-      }
-      return hash
-    }
-
-    let lastNonContentHash = parseInt(window.localStorage.getItem('sp-non-content-hash') ?? '0', 10)
+    // The dev server classifies each change: content-only edits arrive as
+    // `update` and are patched in place; structural edits arrive as `reload`.
+    // Keeping that decision server-side means it compares the file it is about
+    // to send with the one the browser last loaded, so it cannot go stale.
+    es.addEventListener('reload', () => {
+      liveUpdatesCount.value++
+      // Hand the overview-open state to the next page load.
+      try { sessionStorage.setItem('sp-live-overview', spApi.overview ? '1' : '0') } catch {}
+      // New DOM is about to load; the fresh page shows the "saved" chip.
+      dragSaveSettled(true)
+      window.location.reload()
+    })
     es.addEventListener('update', (event: MessageEvent) => {
       liveUpdatesCount.value++
       // The dev server wrote the source file and is pushing the refresh.
@@ -402,18 +404,6 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
       fetch(loc + '?_=' + Date.now())
       .then(r => r.text())
       .then(html => {
-        const nonContentHash = generateHash(stripContentForHash(html))
-        if (lastNonContentHash !== 0 && lastNonContentHash !== nonContentHash) {
-          // will still miss it if the very first modification is in non-content
-          window.localStorage.setItem('sp-non-content-hash', nonContentHash.toString())
-          // Hand the overview-open state to the next page load.
-          try { sessionStorage.setItem('sp-live-overview', spApi.overview ? '1' : '0') } catch {}
-          // New DOM is about to load; the fresh page shows the "saved" chip.
-          dragSaveSettled(true)
-          window.location.reload()
-          return            
-        }
-        lastNonContentHash = nonContentHash
         const fragments = extractContentHtml(html)
         if (fragments.length) {
           const contentHtml = fragments.join('\n')
