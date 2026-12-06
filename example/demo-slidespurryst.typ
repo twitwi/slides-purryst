@@ -1235,7 +1235,7 @@
   browser at runtime — no build step, plain JavaScript only. Try the counter
   (declared as #component("code", [(js-counter)]) above):
 
-  #c("js-counter", initial: "15")[]
+  #c("js-counter", initial: 10)[]
 
 ]
 
@@ -1250,11 +1250,10 @@
     box: "420|220|600|320|0",
     badge: "900|180|180|70|0",
     text: "Of the stuff",
-    badge-text: "cool",
+    badge-text: "cooly",
     color: "#ffffff",
-    bg: "#7c3aed",
+    bg: "var(--sp-accent)",
     badge-bg: "#f59e0b",
-    font-size: "26",
   )[]
 
   In *authoring* mode, click the box (or its host) to edit: the properties panel

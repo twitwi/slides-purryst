@@ -77,6 +77,23 @@
 
 // Low level component that can be used to produce any element.
 // It consumes potential annotations
+//
+// Convert a Typst scalar into the JS value Typst can't emit natively. `component`
+// re-keys numeric/boolean args to a colon-prefixed bound attribute
+// (`:font-size="26"`), which the client's Vue template compiler reads as a real
+// number/boolean instead of a string. Strings are left as plain attributes.
+// `html.elem` rejects non-string values, so scalars are stringified here; note
+// `str()` prints negative numbers with the Unicode minus U+2212, which is not a
+// valid JS expression, so it is normalized to a plain hyphen.
+#let js-value(v) = {
+  let s = if type(v) == bool {
+    if v { "true" } else { "false" }
+  } else {
+    str(v)
+  }
+  s.replace("\u{2212}", "-")
+}
+
 // Users might prefer using the #c function instead (see common-tags.typ).
 // A reserved `sp-edit` attr (a descriptor dict, from edit.typ's `sp-edit`) is
 // consumed here: it becomes `data-sp-edit` (JSON controls) + `data-sp-edit-site`
@@ -88,6 +105,8 @@
     for (k, v) in attrs {
       if k == "sp-edit" {
         editable = v
+      } else if type(v) == int or type(v) == float or type(v) == bool {
+        out.insert(":" + k, js-value(v))
       } else {
         out.insert(k, v)
       }

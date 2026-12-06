@@ -31,7 +31,8 @@ const props = defineProps({
   color: { type: String, default: '#111' },
   bg: { type: String, default: '#fdece0' },
   badgeBg: { type: String, default: '#b45309' },
-  fontSize: { type: [Number, String], default: 24 },
+  fontSize: { type: Number, default: 24 },
+  fontSizeString: { type: String, default: '' },
 })
 
 function px(v) {
@@ -81,15 +82,9 @@ const badgeStyle = computed(() => ({
 }))
 
 const labelStyle = computed(() => {
-  // `fontSize` has type `[Number, String]`; Vue does NOT number-coerce a
-  // mixed-union prop, so it can arrive either as a JS number (live optimistic
-  // patch while dragging the range) or as a string (authored `font-size: "30"`,
-  // or re-read from source after a write + remount). Normalize both to a px
-  // string so the CSS unit is always present — otherwise a bare numeric string
-  // is invalid `font-size` and the label silently jumps back to inherited size.
-  const n = typeof props.fontSize === 'number' ? props.fontSize : parseFloat(props.fontSize)
+  const n = props.fontSize
   return {
-    fontSize: Number.isFinite(n) ? (n || 0) + 'px' : undefined,
+    fontSize: props.fontSizeString || Number.isFinite(n) ? n + 'px' : undefined,
     lineHeight: 1.2,
     textAlign: 'center',
     padding: '0 12px',
@@ -129,5 +124,6 @@ const labelStyle = computed(() => {
   bg: { kind: 'string', label: 'background' },
   badgeBg: { kind: 'string', label: 'badge background' },
   fontSize: { kind: 'range', min: 10, max: 100, step: 1, label: 'font size (px)' },
+  fontSizeString: { kind: 'string', label: 'font size (free)' },
 }
 </sp-edit>

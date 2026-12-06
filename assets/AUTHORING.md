@@ -795,7 +795,20 @@ a control descriptor:
 
 The framework parses this block **at runtime** (there is no build step for custom
 SFCs) and treats it as the per-`tag` *default descriptor*, merged into every
-instance of that tag. Controls of kind `rect` keyed to a prop become both:
+instance of that tag.
+
+Values that flow from source into these props keep a distinct type: **number and
+boolean literals are emitted as bound attributes** (`:font-size="26"`,
+`:loud="true"`) and arrive in the `.vue` component as real JS numbers/booleans,
+while string values are plain attributes and arrive as strings. So declare a
+`Number`/`Boolean` prop for a range/checkbox control (e.g. `fontSize: { type:
+Number, default: 24 }`), author its default in the deck as a bare literal
+(`font-size: 26`, not `"26"`), and read it directly — no `parseFloat` in the
+component. String props are authored quoted as before. This is purely additive:
+a bare number in a `#c(...)`/`component()` call previously failed hard at
+`html.elem` ("expected string, found integer").
+
+Controls of kind `rect` keyed to a prop become both:
 
 - a row in the properties panel, and
 - an **on-slide drag overlay** in authoring mode.
