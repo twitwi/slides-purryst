@@ -24,7 +24,7 @@
 import { computed } from 'vue'
 
 const props = defineProps({
-  box: { type: String, default: '' },
+  box: { type: String, default: '100|100|400|300' },
   badge: { type: String, default: '' },
   text: { type: String, default: 'Message' },
   badgeText: { type: String, default: '!' },
@@ -98,7 +98,6 @@ const labelStyle = computed(() => {
   position: absolute;
   inset: 0;
   overflow: visible;
-  pointer-events: none;
 }
 .sp-message-box-region {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);

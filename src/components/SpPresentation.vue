@@ -323,7 +323,7 @@ import { useScale } from '../composables/useScale'
 import { useStorage, type NavMode } from '../composables/useStorage'
 import { useSlideRefinement } from '../composables/useSlideRefinement'
 import { quitDragEditing, onDeckIndexChange, dragSaveState, consumeSavedFlash, isDragEditing } from '../composables/dragEditing'
-import { clearEditSelection, installEditSelectionClick, rebindSelection } from '../composables/useEditControls'
+import { clearEditSelection, installEditSelectionClick, rebindSelection, syncEditableHover, clearEditableHover, setAuthoringHover } from '../composables/useEditControls'
 import SpEditPanel from './SpEditPanel.vue'
 import { reconcileOptimistic, lastResolvedTemplate, setOptimisticSnapshotSyncer, optimisticRawSlideSources } from '../composables/optimisticEdits'
 import SpSlide from './SpSlide.vue'
@@ -897,7 +897,27 @@ onMounted(() => {
   // Selection-by-click for the descriptor editor: only in the main view while
   // authoring, so presenting is never hijacked. The no-op dispose keeps the
   // pointerdown handler alive for the component.
-  installEditSelectionClick(() => viewMode.value === 'main' && config.navMode === 'authoring')
+  installEditSelectionClick(() => viewMode.value === 'main' && config.navMode === 'authoring', () => viewMode.value === 'main')
+
+  // Authoring-mode hover affordance for *all* editable elements (not just the
+  // rect overlays): paint `.sp-editable` on every editable element while in the
+  // main authoring view, so `body.sp-authoring .sp-editable:hover` outlines
+  // them. A debounced MutationObserver catches components mounting/remounting
+  // (dev-server refresh) while authoring is active.
+  const authoringEditable = () => viewMode.value === 'main' && config.navMode === 'authoring'
+  const applyEditableHover = () => {
+    setAuthoringHover(authoringEditable())
+    if (authoringEditable()) syncEditableHover()
+    else clearEditableHover()
+  }
+  let editableHoverTimer: ReturnType<typeof setTimeout> | null = null
+  const editableHoverObserver = new MutationObserver(() => {
+    if (!authoringEditable()) return
+    if (editableHoverTimer) clearTimeout(editableHoverTimer)
+    editableHoverTimer = setTimeout(() => { editableHoverTimer = null; syncEditableHover() }, 60)
+  })
+  editableHoverObserver.observe(document.body, { childList: true, subtree: true })
+  watch([() => config.navMode, viewMode], applyEditableHover, { immediate: true })
 })
 
 function setupIconIfNone(seed: number) {

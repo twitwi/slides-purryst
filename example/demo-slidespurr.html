@@ -177,7 +177,7 @@
   <sp-slide>
     <h3>Custom Vue Components</h3>
     <p>Custom components work inside slides.</p>
-    <my-counter :count="5"></my-counter>
+    <js-counter :initial="5"></js-counter>
     <js-counter :initial="3"></js-counter>
     <sp-drag rbox="1334|375|550|559|0" style="font-size: 35px; border: 5px solid gray; background: var(--sp-bg-2); padding: 10px; overflow: scroll;">
       <sp-toc start="3"/>
@@ -187,6 +187,7 @@
   <sp-slide class="eg-rect-edit">
     <h3>Descriptor-driven rect editing</h3>
     <p>Custom components can expose one or more draggable <code>rect</code> controls via their <code>&amp;lt;sp-edit></code> descriptor.</p>
+    <message-box :text="'TEST '" :font-size="79" :box="'799|442|584|163|0'"></message-box>
     <message-box
       box="687|429|600|320|-5.8"
       badge="348|657|258|117|0"
@@ -287,10 +288,7 @@
     <p>Use <code>sp-code</code> to add code snippets with syntax highlighting</p>
     <pre><code class="language-typescript">
 import { createSlidesPurryst } from '../src/index.ts'
-import Counter from './Counter.vue'
-await createSlidesPurryst({
-  components: { 'my-counter': Counter },
-})
+await createSlidesPurryst({})
     </code></pre>
     <p class="eg-small">(NB: integration not polished, might be removed and become a plugin)</p>
     <sp-anim spec=".line:nth-of-type(-n+3)" />
@@ -1188,7 +1186,6 @@ await createSlidesPurryst({
 
 <script type="module">
 import { createSlidesPurryst } from '../src/index.ts'
-import Counter from './Counter.vue'
 
 let testAlert = () => {}
 //testAlert = alert // uncomment and play with order to check
@@ -1202,7 +1199,6 @@ const p = fakePlugin()
 p.order = 100
 
 await createSlidesPurryst({
-  components: { 'my-counter': Counter },
   seed: 12345678+45,
   cacheIgnore: ['huge-.*\\.svg$'],  // e.g. to not inline huge SVGs in the output bundle
   speaker: "Bob Cat",

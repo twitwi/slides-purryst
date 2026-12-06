@@ -13,6 +13,10 @@
 
 import { reactive, ref, watch } from 'vue'
 import { spApi } from '../sp-api'
+import { useStorage } from './useStorage'
+
+// Shared config (navMode lives here); same singleton SpPresentation reads.
+const config = useStorage()
 import {
   dragSaveBegin,
   dragSaveSettled,
@@ -70,6 +74,40 @@ export const editSelection = reactive<EditSelection>({
 
 /** True while the properties editor is open (selection present). */
 export const hasEditSelection = ref(false)
+
+// Active geometry-edit sessions (custom-component rect overlays). Kept here —
+// independent of the legacy `<sp-drag>` registry — so the panel can end an
+// overlay's handle edit (e.g. Escape) without any sp-drag coupling. Overlays
+// register an exit callback while editing and unregister when they leave.
+const rectEditExits = new Set<() => void>()
+export const rectEditActive = ref(false)
+// Identity of the single box currently in geometry-edit (exclusive selection).
+// Serialized to a string; `null` when no box is being edited (or several fell
+// out of registration).
+export const activeRectEditId = ref<string | null>(null)
+export function registerRectEdit(id: string, exit: () => void): () => void {
+  // Only one box may be selected at a time: entering a new box edit ends any
+  // other active box edit (its handles drop) so two boxes never both show
+  // handles / nudge simultaneously.
+  if (activeRectEditId.value != null && activeRectEditId.value !== id) {
+    endRectEdit()
+  }
+  rectEditExits.add(exit)
+  activeRectEditId.value = id
+  rectEditActive.value = true
+  return () => {
+    rectEditExits.delete(exit)
+    if (activeRectEditId.value === id) activeRectEditId.value = null
+    rectEditActive.value = rectEditExits.size > 0
+  }
+}
+/** End every active overlay geometry-edit session (no write). */
+export function endRectEdit() {
+  for (const fn of [...rectEditExits]) fn()
+  rectEditExits.clear()
+  activeRectEditId.value = null
+  rectEditActive.value = false
+}
 
 /** Selection guard: ignored while a geometry gesture is in flight. */
 let gestureCount = 0
@@ -242,6 +280,43 @@ function syncSelectionClass() {
   document.body.classList.toggle('sp-edit-selected', hasEditSelection.value)
 }
 
+// Authoring-mode hover affordance for *all* editable elements — not just the
+// `rect` overlays. While authoring, `syncEditableHover` paints a `.sp-editable`
+// class on every element the descriptor layer can edit (elements carrying
+// `data-sp-edit`/`data-sp-edit-site` plus default-editable custom-component
+// hosts), so a single CSS rule gives them the same hover outline the rect
+// overlays already show. The deck calls it when authoring mode turns on/off and
+// (debounced) on DOM mutations, so newly mounted/remounted components stay in
+// sync.
+const editableHoverElements = new Set<Element>()
+
+/** Reconcile `.sp-editable` markers with the current set of editable elements. */
+export function syncEditableHover() {
+  const next = new Set<Element>()
+  document.querySelectorAll<Element>('*').forEach((el) => {
+    if (isEditableEl(el)) next.add(el)
+  })
+  for (const el of next) {
+    if (!editableHoverElements.has(el)) el.classList.add('sp-editable')
+  }
+  for (const el of editableHoverElements) {
+    if (!next.has(el)) el.classList.remove('sp-editable')
+  }
+  editableHoverElements.clear()
+  next.forEach((el) => editableHoverElements.add(el))
+}
+
+/** Remove every `.sp-editable` marker (leaving authoring mode). */
+export function clearEditableHover() {
+  for (const el of editableHoverElements) el.classList.remove('sp-editable')
+  editableHoverElements.clear()
+}
+
+/** Toggle the `body.sp-authoring` gate that CSS uses to scope the hover. */
+export function setAuthoringHover(on: boolean) {
+  document.body.classList.toggle('sp-authoring', on)
+}
+
 /**
  * Rebind the selection to the new node carrying the same site anchor after a
  * dev-server remount (the old element is gone). Returns true when rebound.
@@ -386,18 +461,58 @@ async function resJson(res: Response): Promise<any> {
 }
 
 /**
- * Global selection-by-click: install once. A click on (or inside) an editable
- * element selects it and opens the properties panel immediately — no separate
- * mode toggle is required (the ⚙ button is a manual on/off override). A click
- * on empty editable space clears the selection (only while editing). Editing
- * is limited by the `deferred()` gate, which should be true only in the main
- * view during authoring, so presenting/interacting is never hijacked.
+ * Global selection-by-click: install once.
+ *
+ * Entry model:
+ * - **Presentation mode** (not authoring): single clicks stay normal — nothing
+ *   is hijacked. A **triple-click** on an editable element switches to
+ *   **authoring** *and* enters edit mode (turns editMode on, selects the
+ *   element and opens the panel).
+ * - **Editing mode** (editMode on, authoring): a single click on an editable
+ *   element selects it and opens the panel; a click on empty editable space
+ *   clears the selection. Rect boxes are owned by their overlay layer (see the `.sp-comp-edit-layer`
+ *   guard), which enters edit + select on its own press.
+ *
+ * Editing is limited by the `deferred()` gate, which should be true only in the
+ * main view during authoring, so presenting/interacting is never hijacked.
+ * `inMainView()` reports whether we're in the normal main view (not a presenter,
+ * print or overview view) so the triple-click authoring entry is available even
+ * when `deferred()` is false.
  */
-export function installEditSelectionClick(deferred: () => boolean): () => void {
+export function installEditSelectionClick(deferred: () => boolean, inMainView: () => boolean): () => void {
+  const onDblClick = (e: MouseEvent) => {
+    if (!deferred()) return
+    if (spApi.editMode) return
+    const t = e.target as Element | null
+    if (t && (t.closest('.sp-edit-panel') || t.closest('.sp-comp-edit-layer'))) return
+    const target = editableTargetFrom(e.target)
+    if (target) {
+      spApi.editMode = true
+      selectEditElement(target)
+    }
+  }
+  // Triple-click entry from presentation: switch to authoring AND start editing
+  // the clicked editable element in one gesture. Not gated by `deferred()`
+  // (which requires authoring already) — only that we're in the main view so
+  // presenter/print/overview are never hijacked.
+  const onClick = (e: MouseEvent) => {
+    if (e.detail !== 3) return
+    if (!inMainView()) return
+    if (spApi.editMode) return
+    const t = e.target as Element | null
+    if (t && (t.closest('.sp-edit-panel') || t.closest('.sp-comp-edit-layer'))) return
+    const target = editableTargetFrom(e.target)
+    if (target) {
+      config.navMode = 'authoring'
+      spApi.editMode = true
+      selectEditElement(target)
+    }
+  }
   const onPointerDown = (e: PointerEvent) => {
     if (selectionLocked()) return
     if (!deferred()) return
     const t = e.target as Element | null
+    if (!spApi.editMode) return // presentation: single click stays normal
     // Clicks on the panel's own controls must not clear the selection.
     if (t && t.closest('.sp-edit-panel')) return
     // Clicks on the rect-overlay layer are owned by the overlays themselves
@@ -406,20 +521,36 @@ export function installEditSelectionClick(deferred: () => boolean): () => void {
     if (t && t.closest('.sp-comp-edit-layer')) return
     const target = editableTargetFrom(e.target)
     if (target) {
-      // Auto-enable editing: a click on an editable element starts editing it.
-      // `editMode` stays on afterward so a subsequent empty-space click clears
-      // the selection.
-      if (!spApi.editMode) spApi.editMode = true
-      selectEditElement(target)
-    } else if (spApi.editMode && hasEditSelection.value) {
+      if (rectEditActive.value && editSelection.element === target) {
+        // The click resolved back to the host that is currently in geometry
+        // edit. Clicks actually *on* a box region never reach this branch (the
+        // overlay layer owns them, guarded above), so this hit the host's empty
+        // area — e.g. a full-slide host like `.sp-message-box-layer` (inset:0)
+        // whose boxes only cover part of it. Treat it as clicking outside: fully
+        // deselect instead of re-selecting the same host.
+        clearEditSelection()
+        endRectEdit()
+      } else {
+        selectEditElement(target)
+      }
+    } else if (hasEditSelection.value || rectEditActive.value) {
+      // Clicking outside any editable component fully deselects: close the
+      // panel selection and drop any active box's geometry handles.
       clearEditSelection()
+      endRectEdit()
     }
   }
+  document.addEventListener('dblclick', onDblClick)
+  document.addEventListener('click', onClick)
   document.addEventListener('pointerdown', onPointerDown, true)
   watch(spApi as any, (s: any) => {
     if (!s.editMode && hasEditSelection.value) clearEditSelection()
   })
-  return () => document.removeEventListener('pointerdown', onPointerDown, true)
+  return () => {
+    document.removeEventListener('dblclick', onDblClick)
+    document.removeEventListener('click', onClick)
+    document.removeEventListener('pointerdown', onPointerDown, true)
+  }
 }
 
 /** Update local control values from the attribute (e.g. after an external edit). */

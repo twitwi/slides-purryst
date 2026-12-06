@@ -31,22 +31,25 @@
 // A custom component whose `<sp-edit>` descriptor exposes one or more
 // `kind:'rect'` controls (e.g. MessageBox's `box` *and* `badge`) gets one of
 // these overlays drawn per rect control. It mirrors `<sp-drag>`'s move /
-// resize / rotate gestures and overlay chrome, but is decoupled from that
-// component: it stands *over* the region the prop's x|y|w|h|rotate describes,
-// and every gesture commit writes the new value back through the descriptor
-// `set-prop` path (`commitEditableElement` → optimistic in-place patch on the
-// mounted instance + POST to the host's source line). Because it is driven by
-// the descriptor rather than a template wrap, one component can expose several
-// independent draggable rects.
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+// resize / rotate gestures and overlay chrome, but is deliberately decoupled
+// from the legacy `<sp-drag>` drag registry: this overlay owns selection,
+// editing, focus and commit entirely itself. It stands *over* the region the
+// prop's x|y|w|h|rotate describes, and every gesture commit writes the new
+// value back through the descriptor `set-prop` path
+// (`commitEditableElement` → optimistic in-place patch on the mounted instance
+// + POST to the host's source line). Because it is driven by the descriptor
+// rather than a template wrap, one component can expose several independent
+// draggable rects.
+//
+// Click model: entering drag-edit mode and selecting the host happen on the
+// same single press, but a *move* only begins once the pointer crosses a small
+// threshold — so a clean click never moves and never writes. `auto` w/h is
+// materialized lazily, on the first real movement, so a clean click on a draft
+// never turns `auto` into px (and never commits) either.
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { getSlideScale } from '../composables/useChunklets'
 import { rectString, eventXY, snapPx, snap20, DIR_CHANGES, RESIZE_DIRS } from '../composables/rectGesture'
-import { siteOfElement, commitEditableElement, selectEditElement, type EditControl } from '../composables/useEditControls'
-import {
-  gestureStart, gestureEnd,
-  registerDrag, unregisterDrag, selectDrag, exitDrag, isDragEditing, noteRetarget,
-  type DragEntry,
-} from '../composables/dragEditing'
+import { siteOfElement, commitEditableElement, selectEditElement, registerRectEdit, activeRectEditId, hasEditSelection, type EditControl } from '../composables/useEditControls'
 
 const props = withDefaults(defineProps<{
   host: HTMLElement
@@ -75,16 +78,16 @@ function bindRegion() {
   region = props.host.querySelector(`[data-rect="${props.rectKey}"]`) as HTMLElement | null
 }
 
-const pxLocal = (n: number | string) =>
+const px = (n: number | string) =>
   typeof n === 'number' ? n + 'px' : /^\d+(\.\d+)?$/.test(n) ? n + 'px' : n
 
 function applyToRegion() {
   if (!region) return
   region.style.position = 'absolute'
-  region.style.left = pxLocal(ix.value)
-  region.style.top = pxLocal(iy.value)
-  region.style.width = pxLocal(iw.value)
-  region.style.height = pxLocal(ih.value)
+  region.style.left = px(ix.value)
+  region.style.top = px(iy.value)
+  region.style.width = px(iw.value)
+  region.style.height = px(ih.value)
   region.style.transform = ir.value ? `rotate(${ir.value}deg)` : ''
 }
 
@@ -106,24 +109,65 @@ function syncFromValue() {
 
 let lastSynced = ''
 
+// Unregister handle for the shared "active rect edit" session (used by Escape).
+let unregisterRectEdit: (() => void) | null = null
+
+// Stable, globally-unique identity for this box in the exclusive "active rect
+// edit" session, so two different boxes never both hold the edit at once.
+const rectEditId = computed(() => `${props.slide}:${props.editableIndex}:${props.rectKey}`)
+
+// A move begins only after the pointer crosses this many client-space px, so a
+// clean click never starts a move and never commits.
+const DRAG_THRESHOLD = 4
+let dragArmed = true
+
 function enterEdit() {
   if (rectString(ix.value, iy.value, iw.value, ih.value, ir.value) !== lastSynced) syncFromValue()
-  if (el.value) {
-    if (iw.value === 'auto') iw.value = el.value.offsetWidth || 200
-    if (ih.value === 'auto') ih.value = el.value.offsetHeight || 100
+  if (unregisterRectEdit) {
+    // Already the active box — keep handles up, nothing further to do.
+    if (activeRectEditId.value === rectEditId.value) return
+    // A different box became active meanwhile: leave that one down and re-arm.
+    endOwnEdit()
   }
   editing.value = true
   window.addEventListener('keydown', onNudgeKeydown)
+  if (!unregisterRectEdit) unregisterRectEdit = registerRectEdit(rectEditId.value, exitEdit)
+}
+
+function endOwnEdit() {
+  editing.value = false
+  window.removeEventListener('keydown', onNudgeKeydown)
+  if (unregisterRectEdit) {
+    unregisterRectEdit()
+    unregisterRectEdit = null
+  }
 }
 
 function exitEdit() {
-  editing.value = false
-  window.removeEventListener('keydown', onNudgeKeydown)
-  if (selfEntry.value) exitDrag(selfEntry.value)
+  endOwnEdit()
+}
+
+// If another box steals the active edit (or Escape clears it), mirror the
+// shared state so this box's handles drop too.
+watch(activeRectEditId, (id) => {
+  if (editing.value && id !== rectEditId.value) endOwnEdit()
+})
+
+// True when keyboard focus is in somewhere the user is typing or editing, so
+// arrow keys keep controlling the caret/element instead of nudging the box.
+function isEditableTarget(t: EventTarget | null): boolean {
+  const el = t as HTMLElement | null
+  if (!el || typeof el.closest !== 'function') return false
+  if (el.closest('.sp-edit-panel')) return true
+  const tag = el.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
 }
 
 function onNudgeKeydown(e: KeyboardEvent) {
   if (!editing.value) return
+  // Never hijack arrows while focus is in an editable field (panel inputs,
+  // textareas, contenteditable, form controls) — the field keeps its caret.
+  if (isEditableTarget(e.target)) return
   const step = e.shiftKey ? 10 : 1
   switch (e.key) {
     case 'ArrowUp': e.preventDefault(); iy.value -= step; break
@@ -135,9 +179,8 @@ function onNudgeKeydown(e: KeyboardEvent) {
 }
 
 // Commit the current geometry to source via the descriptor set-prop path. This
-// optimistically patches the mounted component's prop in place (and records the
-// pending write so a mid-flight remount is re-topped-up by the refresh
-// reconciler), then POSTs to the host's source anchor.
+// optimistically patches the mounted component's prop in place, then POSTs to
+// the host's source anchor.
 function commit(keepEditing = false) {
   const newVal = rectString(ix.value, iy.value, iw.value, ih.value, ir.value)
   if (newVal === lastSynced) {
@@ -147,9 +190,7 @@ function commit(keepEditing = false) {
   const site = siteOfElement(props.host)
   const control: EditControl = { key: props.rectKey, kind: 'rect', value: newVal, label: props.rectKey }
   commitEditableElement(props.host, site, control, newVal)
-    .then(() => {
-      lastSynced = newVal
-    })
+    .then(() => { lastSynced = newVal })
     .catch((err) => {
       // Re-sync to the committed value so a rejected write doesn't leave the
       // handles drawn at a position the source refused.
@@ -161,23 +202,11 @@ function commit(keepEditing = false) {
     })
 }
 
+// A gesture ending (mouseup) commits the final geometry but keeps the box in
+// edit mode with handles up, so the user can immediately nudge/gesture again.
 function commitGestureEnd() {
   commit(true)
 }
-
-const style = computed(() => {
-  return {
-    position: 'absolute' as const,
-    left: px(ix.value),
-    top: px(iy.value),
-    width: px(iw.value),
-    height: px(ih.value),
-    transform: ir.value ? `rotate(${ir.value}deg)` : undefined,
-  }
-})
-
-const px = (n: number | string) =>
-  typeof n === 'number' ? n + 'px' : /^\d+(\.\d+)?$/.test(n) ? n + 'px' : n
 
 // --- move ---
 let isDragging = false
@@ -185,6 +214,9 @@ let dragStartX = 0
 let dragStartY = 0
 let dragOrigX = 0
 let dragOrigY = 0
+// A press that hasn't crossed the drag threshold is a "clean click" — the
+// overlay selects the host (opens the panel) on release but never moves.
+let clickIntent = false
 
 function stopDrag() {
   if (!isDragging) return
@@ -193,14 +225,24 @@ function stopDrag() {
   document.removeEventListener('mouseup', stopDrag)
   document.removeEventListener('touchmove', onDrag)
   document.removeEventListener('touchend', stopDrag)
-  gestureEnd()
+  // A clean click selects the host (opens the panel). A real drag never *reopens*
+  // a panel the user has closed, but if the panel is already open it should
+  // follow the gesture and select the component being moved, so the properties
+  // shown always match the box being dragged.
+  if (clickIntent) {
+    clickIntent = false
+    selectEditElement(props.host)
+  } else if (hasEditSelection.value) {
+    selectEditElement(props.host)
+  }
   commitGestureEnd()
 }
 
 function startDrag(e: MouseEvent | TouchEvent) {
   cleanupGestures()
-  gestureStart()
   isDragging = true
+  dragArmed = true
+  clickIntent = true
   const { clientX, clientY } = eventXY(e)
   dragStartX = clientX
   dragStartY = clientY
@@ -217,12 +259,42 @@ function onDrag(e: MouseEvent | TouchEvent) {
   e.preventDefault()
   const scale = getSlideScale()
   const { clientX, clientY } = eventXY(e)
-  const dx = (clientX - dragStartX) / scale
-  const dy = (clientY - dragStartY) / scale
+  const cdx = clientX - dragStartX
+  const cdy = clientY - dragStartY
+  // Yield until the pointer crosses the threshold — a clean click never starts
+  // a move (and thus never reaches materializeAutoSize/commit).
+  if (dragArmed && Math.abs(cdx) < DRAG_THRESHOLD && Math.abs(cdy) < DRAG_THRESHOLD) return
+  if (dragArmed) {
+    dragArmed = false
+    clickIntent = false // real drag — don't reselect/reopen the panel
+    materializeAutoSize()
+  }
+  const dx = cdx / scale
+  const dy = cdy / scale
   ix.value = snapPx(dragOrigX + dx)
   iy.value = snapPx(dragOrigY + dy)
   applyToRegion()
 }
+
+// Convert `auto` w/h to real px only once the user actually starts moving the
+// box. Kept out of enterEdit so a clean click on a draft never turns `auto`
+// into px (and thus never writes an unintended value).
+function materializeAutoSize() {
+  if (!el.value) return
+  if (iw.value === 'auto') iw.value = el.value.offsetWidth || 200
+  if (ih.value === 'auto') ih.value = el.value.offsetHeight || 100
+}
+
+const style = computed(() => {
+  return {
+    position: 'absolute' as const,
+    left: px(ix.value),
+    top: px(iy.value),
+    width: px(iw.value),
+    height: px(ih.value),
+    transform: ir.value ? `rotate(${ir.value}deg)` : undefined,
+  }
+})
 
 // --- resize ---
 let resizing = false
@@ -241,14 +313,12 @@ function stopResize() {
   document.removeEventListener('mouseup', stopResize)
   document.removeEventListener('touchmove', onResize)
   document.removeEventListener('touchend', stopResize)
-  gestureEnd()
   commitGestureEnd()
 }
 
 function startResize(e: MouseEvent | TouchEvent, dir: string) {
   if (!editing.value) return
   cleanupGestures()
-  gestureStart()
   resizing = true
   const { clientX, clientY } = eventXY(e)
   resizeDir = dir
@@ -321,14 +391,12 @@ function stopRotate() {
   document.removeEventListener('mouseup', stopRotate)
   document.removeEventListener('touchmove', onRotate)
   document.removeEventListener('touchend', stopRotate)
-  gestureEnd()
   commitGestureEnd()
 }
 
 function startRotate(e: MouseEvent | TouchEvent) {
   if (!editing.value) return
   cleanupGestures()
-  gestureStart()
   rotating = true
   const rect = el.value!.getBoundingClientRect()
   const { clientX, clientY } = eventXY(e)
@@ -360,32 +428,20 @@ function cleanupGestures() {
   rotating = false
 }
 
-// --- registry / selection (mirrors `<sp-drag>`) ---
-const selfEntry = ref<DragEntry | null>(null)
-
+// Single press arms geometry editing. Whether it becomes a drag or just shows
+// handles depends on the threshold in `onDrag`: a clean click *selects* (opens
+// the properties panel), while a real drag only moves the box and never
+// reopens the panel if the user had closed it.
 function onMouseDown(e: MouseEvent) {
   e.preventDefault()
-  if (isDragEditing() && !editing.value && selfEntry.value) {
-    selectDrag(selfEntry.value)
-    noteRetarget()
-  }
-  // Single press starts editing immediately — no double-click needed. We also
-  // select the host component so its properties panel opens, letting the same
-  // click reach both the box geometry (overlay) and the component's other
-  // props (text/color/…). If the press turns into a drag we move/commit as
-  // usual; a bare click just enters edit mode with the handles shown.
-  selectEditElement(props.host)
+  clickIntent = true
   enterEdit()
   startDrag(e)
 }
 
 function onTouchStart(e: TouchEvent) {
   e.preventDefault()
-  if (isDragEditing() && !editing.value && selfEntry.value) {
-    selectDrag(selfEntry.value)
-    noteRetarget()
-  }
-  selectEditElement(props.host)
+  clickIntent = true
   enterEdit()
   startDrag(e)
 }
@@ -395,19 +451,10 @@ onMounted(() => {
   if (!el.value) return
   bindRegion()
   applyToRegion()
-  selfEntry.value = {
-    el: el.value,
-    index: props.editableIndex,
-    slide: props.slide,
-    begin: enterEdit,
-    saveAndEnd: () => commit(false),
-  }
-  registerDrag(selfEntry.value)
 })
 
 onUnmounted(() => {
   exitEdit()
-  if (selfEntry.value) unregisterDrag(selfEntry.value.el)
 })
 </script>
 

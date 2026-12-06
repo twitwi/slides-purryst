@@ -662,13 +662,25 @@ the new position back to source via `POST /__sp_edit`
 
 Drag editing (§9) is one special case of a general, **descriptor-driven**
 editing layer: any element can expose one or more of its call's named
-arguments as editable *controls*, shown in a **properties panel** (in the
-authoring nav bar, the panel opens the moment you click an element with
-`data-sp-edit` — no separate toggle is needed; the `⚙` button and
-`spApi.editMode = true` are a manual on/off override). A control change
-writes that single named argument back to the exact `#fn(...)` call in the
-`.typ` source, and the dev server's live reload remounts the slide with the
+arguments as editable *controls*, shown in a **properties panel**. A control
+change writes that single named argument back to the exact `#fn(...)` call in
+the `.typ` source, and the dev server's live reload remounts the slide with the
 new value. Edits are auto-saved on every change.
+
+**Entering edit mode.** In *presentation* mode single clicks stay normal —
+nothing is hijacked. **Triple-click** an editable element (a custom component,
+its rect region, or a classic `<sp-drag>`) to switch to **authoring** mode and
+enter edit at the same time: `navMode` becomes `authoring`, `spApi.editMode`
+turns on, the element is selected and the properties panel opens. Once in edit
+mode, a **single click** selects an editable element and
+shows its geometry handles without committing; only a press **drag** past a
+small threshold actually moves/resizes and writes. The `⚙` button and
+`spApi.editMode = true` are a manual on/off override.
+
+**Hover affordance.** While in the authoring view, **every** editable element —
+custom-component hosts and `data-sp-edit` elements, not just `rect` overlays —
+gains a dashed **hover outline**, so you can see at a glance what is editable
+before you triple-click to enter edit mode.
 
 The mechanism works entirely through attributes the Typst preprocessor emits
 at compile time:
@@ -679,12 +691,28 @@ at compile time:
 - `data-sp-edit-site` — a JSON source anchor that tells the server which call
   to rewrite: `{ "file", "line", "offset", "fn", "ord" }`.
 
-Editing is an *authoring* affordance: while in authoring mode, clicking an
-element with `data-sp-edit` selects it immediately (and turns editing on);
-the panel lists its controls and edits auto-commit. Clicking empty slide space
-or pressing `Esc` clears the selection. While a geometry gesture is in flight
-the panel selection is locked to avoid racing with the drag commit. The `⚙`
-button simply toggles `spApi.editMode` on/off as a manual override.
+Editing is an *authoring* affordance. In edit mode, a single click on an
+element with `data-sp-edit` selects it; the panel lists its controls and edits
+auto-commit. Selection is **exclusive**: only one box (across all components)
+may show geometry handles at a time — selecting another drops the previous.
+Clicking empty slide space clears the selection (and drops any active box's
+handles). A click that lands on the empty area of a selected full-slide host
+(such as a component whose root spans `inset:0` but whose boxes only cover part
+of it) also deselects, rather than re-selecting the same host. **Dragging a box never reopens
+a panel you've closed** — only a clean click selects; once you start to move a
+box, the panel stays closed if it was closed, but if the panel is already open
+the drag selects the component being moved so its properties stay in sync.
+The **`Escape`** key is
+**staged**: the first priority is closing the **properties panel** when
+it is open; with no panel open, a press **deselects the box** (drops its
+geometry handles and disarms arrow-key nudge). So with a box selected (panel +
+handles), the first `Escape` closes the panel and a second drops the box's
+handles. Arrow-key **nudge never fights a
+focused field** — while keyboard focus is in a panel input, a `select`, a
+textarea, or any `contenteditable`, the arrows keep controlling the caret and
+do not move the box. While a geometry gesture is in flight the panel selection
+is locked to avoid racing with the drag commit. The `⚙` button simply toggles
+`spApi.editMode` on/off as a manual override.
 
 **Control kinds:**
 
@@ -831,13 +859,19 @@ expose **any number** of independently draggable rects. Dragging updates the
 region's inline style live; on gesture end a `set-prop` is posted that rewrites
 the `:box="…"` / `:badge="…"` attribute in the `.html` source in place.
 
-Editing entry differs from classic `<sp-drag>`: because the overlay *owns* its
-selection, a **single click/mousedown** (no double-click) on a draggable region
-— or on the component's host element — enters editing immediately, opens the
-properties panel, and starts the drag. While in authoring mode, draggable
-regions and the component host are visually marked for editing on **mouse hover**,
-and single-finger touch starts editing + dragging on touch devices too. Clicking
-empty slide space or pressing `Esc` commits and clears the selection.
+Editing entry differs from classic `<sp-drag>`: the overlay is fully
+**self-contained** (no `<sp-drag>` drag registry), so a component may expose any
+number of rects and stumble-free single clicks stay put. The overlay mounts only
+while in edit mode. On a single press it selects the host component, opens the
+properties panel and enters geometry-edit mode (handles shown), but it *does not
+move* until the press turns into a drag past a small threshold — a **clean click
+never moves and never writes**, and an `auto` width/height is only materialized
+to pixels on the first real movement, so clicking a draft leaves it untouched.
+While in authoring mode, draggable regions and the component host are visually
+marked for editing on **mouse hover**, and single-finger touch starts editing +
+dragging on touch devices too. Clicking empty slide space clears the selection,
+and `Escape` follows the staged model above (close the panel first, then a
+second press deselects the box).
 
 Custom components remain bound to the "default-editable" set only on the tags
 they declare in the deck config's custom-component list; a `rect` control without

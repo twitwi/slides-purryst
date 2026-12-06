@@ -95,6 +95,18 @@ body {
   background: var(--sp-accent-dark);
 }
 
+/* Authoring-mode editability affordance. While authoring the deck toggles
+   `body.sp-authoring` and paints `.sp-editable` on every element the descriptor
+   layer can edit (custom-component hosts and `data-sp-edit` elements), so a
+   hover reveals *everything* that is editable — the rect overlays already show
+   per-box hover; this extends the same cue to non-rect editables. No visual
+   change until hover, so content looks untouched. */
+body.sp-authoring .sp-editable:hover {
+  outline: 1px dashed var(--sp-accent, #3b82f6);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 1px var(--sp-accent, #3b82f6), 0 0 10px rgba(59, 130, 246, 0.25);
+}
+
 /* Discrete save-feedback chip: shows while a drag write is in flight
    ("saving…" + spinner), when the refresh pipeline confirms it ("saved"), or on
    a failed write ("save failed"). Sits below the quit button; never intercepts

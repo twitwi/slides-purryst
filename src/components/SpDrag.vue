@@ -145,8 +145,19 @@ function syncFromProps() {
 // (e.g. after a save where props weren't refreshed yet).
 let lastSynced = ''
 
+function isEditableTarget(t: EventTarget | null): boolean {
+  const el = t as HTMLElement | null
+  if (!el || typeof el.closest !== 'function') return false
+  if (el.closest('.sp-edit-panel')) return true
+  const tag = el.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
+}
+
 function onNudgeKeydown(e: KeyboardEvent) {
   if (!editing.value) return
+  // Never hijack arrow keys while focus is in an editable field (panel inputs,
+  // textareas, contenteditable, form controls) — the field keeps its caret.
+  if (isEditableTarget(e.target)) return
   const step = e.shiftKey ? 10 : 1
   switch (e.key) {
     case 'ArrowUp': e.preventDefault(); iy.value -= step; break

@@ -117,6 +117,8 @@ import {
   editSelection,
   hasEditSelection,
   clearEditSelection,
+  rectEditActive,
+  endRectEdit,
   commitControl,
   type EditControl,
 } from '../composables/useEditControls'
@@ -227,8 +229,18 @@ function onText(c: EditControl, e: Event) {
 }
 
 function onKey(e: KeyboardEvent) {
-  if (e.key === 'Escape' && hasEditSelection.value) {
+  if (e.key !== 'Escape') return
+  // First priority: close the edit panel if it is open.
+  if (hasEditSelection.value) {
     clearEditSelection()
+    e.stopPropagation()
+    return
+  }
+  // Otherwise, deselect any active box edit (drop its geometry handles and
+  // disarm arrow-key nudge). A first Escape closes the panel while keeping the
+  // box handles up; a second Escape (no panel left) then deselects the box.
+  if (rectEditActive.value) {
+    endRectEdit()
     e.stopPropagation()
   }
 }
