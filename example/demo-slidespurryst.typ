@@ -376,7 +376,7 @@
   dropdown. Dragging the slider writes `size:` back into the editable heading's
   calls and live-reloads.
 
-  #editable(size: 120, color: "#111111")[Resize my font from the panel]
+  #editable(size: 100, color: "#111111")[Resize my font from the panel]
 
   The `size`/`color` here are backed by `sp-edit` descriptors: the server
   rewrites the single named argument, and the dev server remounts the slide.

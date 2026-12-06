@@ -393,6 +393,24 @@ const {
 let skipStepReset = false
 let targetStepIndex: number | null = null
 const contentVersion = ref(0)
+// Raw (pre-highlighting) markup per slide, parallel to `slides`. Lets an update
+// tell which slides actually changed and reuse the rest verbatim, so a live
+// edit only re-renders/re-highlights the affected slide rather than the deck.
+let lastRawSlideHtml: string[] = []
+
+function sameSlideExceptHtml(a: SlideData, b: SlideData): boolean {
+  return a.editableIndex === b.editableIndex &&
+    a.num === b.num &&
+    a.steps === b.steps &&
+    a.transition === b.transition &&
+    a.class === b.class &&
+    a.transitionDuration === b.transitionDuration &&
+    a.noToc === b.noToc &&
+    a.fakeEnd === b.fakeEnd &&
+    a.sourceFile === b.sourceFile &&
+    a.sourceLine === b.sourceLine &&
+    a.notes === b.notes
+}
 
 const beforeComp = shallowRef<Component | null>(null)
 const afterComp = shallowRef<Component | null>(null)
@@ -872,7 +890,10 @@ onMounted(() => {
   }
   document.addEventListener('click', onDocumentClick, true)
   setupIconIfNone(props.seed)
-  highlightAllSlides()
+  // Record the raw markup of every slide before highlighting replaces it, so
+  // the first live-edit update can reuse the highlighted results.
+  lastRawSlideHtml = slides.value.map(s => s.html)
+  highlightSlideIndices(slides.value.map((_, i) => i))
   // Selection-by-click for the descriptor editor: only in the main view while
   // authoring, so presenting is never hijacked. The no-op dispose keeps the
   // pointerdown handler alive for the component.
@@ -891,11 +912,17 @@ function setupIconIfNone(seed: number) {
   }
 }
 
-async function highlightAllSlides() {
-  for (let i = 0; i < slides.value.length; i++) {
+// Highlight only the slides whose raw markup changed. `highlightCode` parses
+// the whole slide with the DOM and runs shiki over its code blocks, so doing it
+// for every slide on every live-edit update is the dominant client cost even
+// when a single slide was edited. Slides that were reused keep their
+// already-highlighted html; only the genuinely changed ones are listed here.
+async function highlightSlideIndices(indices: number[]) {
+  for (const i of indices) {
     const s = slides.value[i]
+    if (!s) continue
     const highlighted = await highlightCode(s.html)
-    if (highlighted !== s.html) {
+    if (highlighted !== s.html && slides.value[i] === s) {
       slides.value[i] = { ...s, html: highlighted }
     }
   }
@@ -1190,8 +1217,28 @@ function updateSlides(templateHtml: string) {
   const fixedHtml = wrapEmojisInSvg(annotateEditableWithIndex(fixVoidElementsHtml(templateHtml)))
   const tmp = document.createElement('div')
   tmp.innerHTML = fixedHtml
-  const newSlides = parseElementToSlides(tmp)
-  if (newSlides.length === 0) return
+  const parsed = parseElementToSlides(tmp)
+  if (parsed.length === 0) return
+
+  // Patch only what changed: a live edit rewrites exactly one slide, so every
+  // other entry can reuse its previous object (and its already-highlighted
+  // html) verbatim. Collect the ones that genuinely differ so only those are
+  // re-highlighted below.
+  const previous = slides.value
+  const previousRaw = lastRawSlideHtml
+  const newSlides: SlideData[] = []
+  const changedIndices: number[] = []
+  for (let i = 0; i < parsed.length; i++) {
+    const raw = parsed[i].html
+    if (previous[i] && previousRaw[i] === raw && sameSlideExceptHtml(previous[i], parsed[i])) {
+      newSlides.push(previous[i])
+    } else {
+      newSlides.push(parsed[i])
+      changedIndices.push(i)
+    }
+  }
+  lastRawSlideHtml = parsed.map(s => s.html)
+
   const oldIdx = currentIndex.value
   const oldStep = stepIndex.value
   const idx = Math.min(oldIdx, newSlides.length - 1)
@@ -1205,7 +1252,9 @@ function updateSlides(templateHtml: string) {
   } else {
     stepIndex.value = 0
   }
-  highlightAllSlides().then(() => { contentVersion.value++ })
+  highlightSlideIndices(changedIndices).then(() => {
+    contentVersion.value++
+  })
 }
 
 defineExpose({ updateSlides })

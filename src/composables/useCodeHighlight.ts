@@ -34,6 +34,10 @@ function getLang(codeEl: HTMLElement): string | null {
 }
 
 export async function highlightCode(html: string): Promise<string> {
+  // Cheap guard: a slide with no <pre> block has nothing to highlight, so skip
+  // loading and initializing shiki (a multi-hundred-ms one-time cost) just to
+  // discover there is no code. Decks that do contain code are unaffected.
+  if (!/<pre[\s>]/i.test(html)) return html
   await ensureHighlighter()
   if (!highlighter) return html
   const tmp = document.createElement('div')

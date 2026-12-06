@@ -22,6 +22,8 @@
 - [ ] do not show edit panel if only a rbox in the editable
 - [ ] single click selection for rbox in edit mode
 - [ ] also pure vue component based edit too, so it can be applied totally live (and components reused outside typst)... need proper components loading
+- [ ] consider dropping shiki as the typst version does its own highlight... which is not that good for last minute edition
+
 
 ## NEXT2
 
