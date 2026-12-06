@@ -29,6 +29,7 @@ const props = defineProps({
   text: { type: String, default: 'Message' },
   badgeText: { type: String, default: '!' },
   color: { type: String, default: '#111' },
+  badgeColor: { type: String, default: '#111' },
   bg: { type: String, default: '#fdece0' },
   badgeBg: { type: String, default: '#b45309' },
   fontSize: { type: Number, default: 24 },
@@ -72,7 +73,7 @@ const boxStyle = computed(() => ({
 const badgeStyle = computed(() => ({
   ...rectStyle(props.badge, '#b45309', '#fff'),
   background: props.badgeBg || '#b45309',
-  color: '#fff',
+  color: props.badgeColor,
   borderRadius: '8px',
   display: props.badge ? 'flex' : 'none',
   alignItems: 'center',
@@ -117,12 +118,13 @@ const labelStyle = computed(() => {
 <sp-edit>
 {
   box: { kind: 'rect', label: 'box' },
-  badge: { kind: 'rect', label: 'badge' },
   text: { kind: 'string', label: 'text' },
+  color: { kind: 'color', label: 'text color' },
+  bg: { kind: 'color', label: 'background' },
+  badge: { kind: 'rect', label: 'badge' },
   badgeText: { kind: 'string', label: 'badge text' },
-  color: { kind: 'string', label: 'text color' },
-  bg: { kind: 'string', label: 'background' },
-  badgeBg: { kind: 'string', label: 'badge background' },
+  badgeColor: { kind: 'color', label: 'badge text color' },
+  badgeBg: { kind: 'color', label: 'badge background' },
   fontSize: { kind: 'range', min: 10, max: 100, step: 1, label: 'font size (px)' },
   fontSizeString: { kind: 'string', label: 'font size (free)' },
 }

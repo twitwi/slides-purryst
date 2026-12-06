@@ -695,6 +695,7 @@ button simply toggles `spApi.editMode` on/off as a manual override.
 | `range`   | slider + numeric input (uses `min` / `max` / `step`) | |
 | `select`  | dropdown (`options` is a list)                       | |
 | `boolean` | checkbox (`on` / `off`)                              | |
+| `color`   | free text field + native color picker                 | picking fills/commits the hex; typing is free-form (any CSS colour, `var(…)`, gradient) |
 | `rect`    | read-only geometry summary                           | the geometry is actually edited with drag handles (§9), which write the same `rbox` |
 
 **Typst:** a component opts in by passing a reserved `sp-edit` attr through

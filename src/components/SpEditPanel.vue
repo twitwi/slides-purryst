@@ -72,6 +72,24 @@
           <span v-else-if="c.kind === 'rect'" class="sp-edit-rect" :title="'x|y|w|h|rotate'">
             {{ String(c.value ?? '') }}
           </span>
+          <!-- color: a free text field (any CSS color) plus a native picker that
+               fills the text with the chosen hex. Picking commits the hex;
+               typing commits on change. -->
+          <template v-else-if="c.kind === 'color'">
+            <input
+              type="text"
+              class="sp-edit-text"
+              :value="String(c.value ?? '')"
+              :placeholder="c.placeholder ?? '#ffffff'"
+              @change="onText(c, $event)"
+            />
+            <input
+              type="color"
+              class="sp-edit-color"
+              :value="colorVal(c.value)"
+              @change="onColor(c, $event)"
+            />
+          </template>
           <!-- string -->
           <input
             v-else
@@ -138,6 +156,27 @@ function boolVal(v: unknown, dflt: unknown): boolean {
   if (v === true || v === 'true') return true
   if (v === false || v === 'false') return false
   return dflt === true || dflt === 'true'
+}
+
+// Map the control's current value to a hex string the native color picker can
+// show. Anything non-hex (`red`, `var(--sp-accent)`, gradients…) has no picker
+// representation, so fall back to black rather than sending an invalid value.
+function colorVal(v: unknown): string {
+  let s = String(v ?? '').trim()
+  if (s[0] === '#') {
+    // accept 3- and 6-digit hex; expand #rgb to #rrggbb
+    if (/^#[0-9a-fA-F]{3}$/.test(s)) {
+      s = '#' + s.slice(1).split('').map((ch) => ch + ch).join('')
+    }
+    if (/^#[0-9a-fA-F]{6}$/.test(s)) return s
+  }
+  return '#000000'
+}
+
+// A pick choice always arrives as `#rrggbb` from the native widget; commit it
+// straight into the text field via the same string write path.
+function onColor(c: EditControl, e: Event) {
+  return runCommit(c, (e.target as HTMLInputElement).value)
 }
 
 async function runCommit(c: EditControl, value: number | string | boolean) {
@@ -251,6 +290,7 @@ onBeforeUnmount(() => {
 .sp-edit-number { width: 72px; }
 .sp-edit-select { width: 100%; }
 .sp-edit-text { width: 100%; }
+.sp-edit-color { width: 40px; height: 30px; padding: 0; border: 1px solid rgba(128, 128, 128, 0.4); border-radius: 5px; background: transparent; cursor: pointer; }
 .sp-edit-check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .sp-edit-rect {
   font-family: monospace;

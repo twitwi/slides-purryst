@@ -43,7 +43,7 @@ export interface EditSite {
 
 export interface EditControl {
   key: string
-  kind: 'range' | 'number' | 'select' | 'boolean' | 'string' | 'rect' | string
+  kind: 'range' | 'number' | 'select' | 'boolean' | 'string' | 'color' | 'rect' | string
   value?: number | string | boolean
   min?: number
   max?: number
