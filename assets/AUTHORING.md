@@ -658,6 +658,121 @@ the new position back to source via `POST /__sp_edit`
 ]
 ```
 
+### 9.1 Editing element properties (the descriptor layer)
+
+Drag editing (§9) is one special case of a general, **descriptor-driven**
+editing layer: any element can expose one or more of its call's named
+arguments as editable *controls*, shown in a **properties panel** (in the
+authoring nav bar, the panel opens the moment you click an element with
+`data-sp-edit` — no separate toggle is needed; the `⚙` button and
+`spApi.editMode = true` are a manual on/off override). A control change
+writes that single named argument back to the exact `#fn(...)` call in the
+`.typ` source, and the dev server's live reload remounts the slide with the
+new value. Edits are auto-saved on every change.
+
+The mechanism works entirely through attributes the Typst preprocessor emits
+at compile time:
+
+- `data-sp-edit` — a JSON control descriptor: `{ "controls": [ … ] }`, where
+  each control carries `key`, `kind`, and a `value` (plus per-kind `min`,
+  `max`, `step`, `options`, `default`, `label`, `placeholder`).
+- `data-sp-edit-site` — a JSON source anchor that tells the server which call
+  to rewrite: `{ "file", "line", "offset", "fn", "ord" }`.
+
+Editing is an *authoring* affordance: while in authoring mode, clicking an
+element with `data-sp-edit` selects it immediately (and turns editing on);
+the panel lists its controls and edits auto-commit. Clicking empty slide space
+or pressing `Esc` clears the selection. While a geometry gesture is in flight
+the panel selection is locked to avoid racing with the drag commit. The `⚙`
+button simply toggles `spApi.editMode` on/off as a manual override.
+
+**Control kinds:**
+
+| kind      | Widget / behaviour                                   | Notes |
+|-----------|------------------------------------------------------|-------|
+| `string`  | text input                                           | commits on change |
+| `number`  | numeric input (`min` / `max` / `step`)               | |
+| `range`   | slider + numeric input (uses `min` / `max` / `step`) | |
+| `select`  | dropdown (`options` is a list)                       | |
+| `boolean` | checkbox (`on` / `off`)                              | |
+| `rect`    | read-only geometry summary                           | the geometry is actually edited with drag handles (§9), which write the same `rbox` |
+
+**Typst:** a component opts in by passing a reserved `sp-edit` attr through
+`component()` together with the call's current named-argument values. The
+`edit.typ` module provides `sp-edit(spec, current:)` to build the descriptor:
+
+```typst
+#import "slides-purryst/lib.typ": *
+
+#let framed(
+  body,
+  size: 16,
+  color: "red",
+  ..com,
+) = {
+  // Expose `size`, `color` as editable controls backed by the component's own
+  // named args. The `..com` named rest-keyword carries the `sp-edit` descriptor
+  // and any other passthrough attrs down to component(),
+  let editable = sp-edit((
+    "size":  (kind: "range",  min: 8, max: 40, label: "Font size"),
+    "color": (kind: "select", options: ("red", "green", "blue")),
+  ), current: (size: size, color: color))
+  component("div", attrs: (..com, "sp-edit": editable))[#body]
+}
+```
+
+The `current:` dict holds the live values pulled from the component's own named
+args, so the panel always starts from what is actually in the source. `kind`
+defaults to `"string"`; `component()` consumes the `sp-edit` attr and never
+emits it as a real HTML attribute on the element.
+
+A complete, runnable example — one where the live edit panel controls the font
+size of a headline:
+
+```typst
+#import "slides-purryst/lib.typ": *
+#import "slides-purryst/edit.typ": sp-edit
+
+// A callable that renders a heading whose `size` (in the 1920 design px) is
+// exposed as a range control in the properties panel.
+#let editable-heading(
+  title,
+  size: 60,
+  color: "var(--sp-accent)",
+  ..com,
+) = {
+  let editable = sp-edit((
+    "size":  (kind: "range", min: 24, max: 160, step: 2, label: "Font size"),
+    "color": (kind: "select", options: ("var(--sp-accent)", "#111111", "#3b82f6")),
+  ), current: (size: size, color: color))
+  component(
+    "h2",
+    attrs: (..com, "sp-edit": editable,
+      "style": "font-size: " + str(size) + "px; color: " + color + ";"),
+  )[[#title]]
+}
+
+#slide[
+  #editable-heading(title: "Drag me to resize my font", size: 80)
+]
+```
+
+Open the deck, switch to authoring mode (`⋯` menu), then click the heading —
+the panel opens immediately. It shows a **Font size** slider (24–160, step 2)
+and a colour dropdown; dragging the slider writes the new `size:` straight back
+into the `#editable-heading(...)` call and live-reloads the slide.
+
+**HTML raw path:** the descriptor attributes are compile-time artefacts, so raw
+HTML decks can *consume* an already-editable element (e.g. paste a slide that
+was compiled from Typst), but the layers that *build* descriptors live in Typst.
+To hand-wire an editable element in raw HTML, add `data-sp-edit` and
+`data-sp-edit-site` with the shape above; the server writes them back the same
+way.
+
+`<sp-drag>` itself is implemented precisely this way (a single `rect` control),
+so the properties panel and the drag handles converge on the same `rbox`
+argument.
+
 ## 10. Table of contents
 
 ```html
@@ -1018,6 +1133,7 @@ Config is reactive and auto-saved. Access via `spApi.config` (`$sp.config`).
 | `navLocked` | Nav bar visibility lock |
 | `overview` | Overview visibility (mirrors the local nav state) |
 | `dragging` | True while editing a `<sp-drag>` |
+| `editMode` | True when the descriptor-driven properties editor (§9.1) is active |
 | `config` | The reactive runtime config (see above) |
 | `showChunkletsBar` | Chunklet toolbar visibility |
 | `chunkletDefs` / `chunkletMode` / `selectedChunklet` | Chunklet placement state |
@@ -1183,7 +1299,8 @@ This is sugar for a plugin with `order: 100`.
 bin/
   cli.mjs              # CLI entry: HTTP server, live reload, --copy groups
 lib/
-  edit-handler.mjs     # Shared /__sp_edit handler (drag, chunklets, typst)
+  edit-handler.mjs     # Shared /__sp_edit handler (drag, chunklets, set-prop)
+  typst-source-edit.mjs # Dependency-free Typst scanner + call/arg rewrite helpers
   copy-menu.mjs        # Dependency-free checkbox list behind the --copy selector
 src/
   index.ts              # Public API exports
@@ -1201,6 +1318,7 @@ src/
     SpAlternatives.vue   # Cycle through children by step
     SpDrag.vue           # Draggable positioned element
     SpInclude.vue        # External HTML inclusion
+    SpEditPanel.vue      # Descriptor properties panel (edit mode, §9.1)
     SpSvg.vue            # SVG-specific inclusion
     SpImg.vue            # Image with caching
     SpStyle.vue          # Scoped style injection
@@ -1226,6 +1344,7 @@ src/
     resolveIncludes.ts   # <sp-include> resolution with stack tracking
     resources.ts        # Text + binary resource cache
     useChunklets.ts      # Chunklet parsing + placement
+    useEditControls.ts   # Descriptor selection + panel commit/rebind (§9.1)
   keymap/
     useKeymap.ts         # Keymap manager
     defaults.ts          # createDefaultKeymap()

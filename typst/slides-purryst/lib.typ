@@ -16,6 +16,7 @@
 #import "resource.typ": add-resource, resource-defs, slide-bib, sp-bibliography
 #import "init.typ": sp-init, merge-config, sp-init-defs
 #import "main.typ": slides-purryst-presentation
+#import "edit.typ": sp-edit
 #import "common-tags.typ": *
 
 // "no-source-slide" is to make a "source transparent" slide (for #drag, #chunklets, etc),

@@ -1,14 +1,26 @@
 #import "utils.typ": path-to-text
+#import "edit.typ": json-values
+#import "source.typ": source-site
 
 #let pending-anno = state("slides-purryst-pending-anno", none)
 
 // Low level component that can be used to produce any element.
 // It consumes potential annotations
 // Users might prefer using the #c function instead (see common-tags.typ).
+// A reserved `sp-edit` attr (a descriptor dict, from edit.typ's `sp-edit`) is
+// consumed here: it becomes `data-sp-edit` (JSON controls) + `data-sp-edit-site`
+// (JSON source anchor) and never appears as a real HTML attribute on the element.
 #let component(name, attrs: (:), ..maybe-body) = {
   context if target() == "html" {
     let out = (:)
-    for (k, v) in attrs { out.insert(k, v) }
+    let editable = none
+    for (k, v) in attrs {
+      if k == "sp-edit" {
+        editable = v
+      } else {
+        out.insert(k, v)
+      }
+    }
     let pending = pending-anno.get()
     if pending != none {
       for (k, v) in pending {
@@ -18,6 +30,10 @@
           out.insert(k, v)
         }
       }
+    }
+    if editable != none {
+      out.insert("data-sp-edit", json-values(editable))
+      out.insert("data-sp-edit-site", json-values(source-site()))
     }
     let joined-body = maybe-body.pos().join("")
     html.elem(name, attrs: out, joined-body)

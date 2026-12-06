@@ -19,6 +19,9 @@
 - [ ] authoring mode clicking overview might show the slides at its last step,
 - [ ] slide transitions recheck? currently ugly blinky
 - [ ] check bibliography clicking etc
+- [ ] do not show edit panel if only a rbox in the editable
+- [ ] single click selection for rbox in edit mode
+- [ ] also pure vue component based edit too, so it can be applied totally live (and components reused outside typst)... need proper components loading
 
 ## NEXT2
 

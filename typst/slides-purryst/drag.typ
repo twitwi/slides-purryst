@@ -1,6 +1,7 @@
 #import "source.typ": sp-source-state
 
 #import "component.typ": component
+#import "edit.typ": sp-edit
 
 #let drag-counter = counter("sp-drag-id")
 #let drag(
@@ -17,6 +18,9 @@
       attrs.insert("data-source-file", s.file)
       attrs.insert("data-source-line", str(s.line))
     }
+    // Expose geometry as an editable rect control too, so the properties panel
+    // can inspect/adjust it (the drag handles already write the same `rbox`).
+    attrs.insert("sp-edit", sp-edit(("rbox": (kind: "rect")), current: (rbox: rbox)))
     component("sp-drag", attrs: attrs)[#body]
   } else {
     [((DRAG: #body))]

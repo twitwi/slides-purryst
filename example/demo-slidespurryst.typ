@@ -20,6 +20,12 @@
   js-mounted: "console.log('SlidesPurryst mounted with', window.__sp__.total, 'slides')",
 )
 
+// The custom `editable` component (slide 1b) exposes `size`/`color` as edit
+// controls; register its call name so the preprocessor stamps an anchor for it
+// (drag/slide are built-in; any component that exposes `sp-edit` controls needs
+// registering here).
+#sp-config(source-functions: ("editable"))
+
 // ============================================================
 // Helper: colored boxes (from HTML demo's eg-* pattern)
 // ============================================================
@@ -343,6 +349,42 @@
   ]
 ]
 
+
+// An editable heading widget: `size` as a range control and `color`
+// as a select, both written back to the exact call by the dev server.
+#let editable(
+  body,
+  size: 60,              // font-size in design px
+  color: "var(--sp-accent)",
+  ..com,                 // catches `sp-edit`-style named rest + any passthrough
+) = {
+  let spec = sp-edit((
+    "size":  (kind: "range", min: 24, max: 160, step: 2, label: "Font size"),
+    "color": (kind: "select", options: ("var(--sp-accent)", "#111111", "#3b82f6")),
+  ), current: (size: size, color: color))
+  let attrs = com.named()
+  attrs.insert("sp-edit", spec)
+  attrs.insert("style", "font-size: " + str(size) + "px; color: " + color + ";")
+  component("h2", attrs: attrs)[#body]
+}
+
+#slide[
+  = Editing element properties
+
+  Switch to *authoring* mode (`⋯` menu), then just click the heading below:
+  the properties panel opens immediately with a font-size slider and a color
+  dropdown. Dragging the slider writes `size:` back into the editable heading's
+  calls and live-reloads.
+
+  #editable(size: 120, color: "#111111")[Resize my font from the panel]
+
+  The `size`/`color` here are backed by `sp-edit` descriptors: the server
+  rewrites the single named argument, and the dev server remounts the slide.
+
+  #editable(size: 80, color: "#3b82f6")[Resize me 2]
+]
+
+
 #slide[
   == Chunklets
 
@@ -364,7 +406,7 @@
     svg #cat:hover #catfill { fill: yellow; }
   ")
 
-  #drag(rbox: "1204|241|707|288|33.2")[
+  #drag(rbox: "1188|130|707|288|25.8")[
     Draggable cat
     #svg(path("./slides-purryst-banner-sticker.svg"), wrap: true, class: "smallcat")
   ]

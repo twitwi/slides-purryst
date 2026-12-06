@@ -63,10 +63,18 @@ export default defineConfig(({ mode }) => {
           //console.log("WATCHING "+htmlFile)
           watch(watchDir, { recursive: true }, (...o) => {
             //console.log("CHANGED ", ...o)
+            // Only the *emitted* HTML (and other assets) should trigger a
+            // refresh. The source `.typ` write is followed by a typst recompile
+            // that rewrites the HTML a moment later; broadcasting on the `.typ`
+            // itself would push an update while the HTML is still stale, making
+            // the client re-fetch and re-render the deck for nothing (and again
+            // once the real HTML lands).
+            const changed = typeof o[1] === 'string' ? o[1] : ''
+            if (changed.endsWith('.typ')) return
             if (timer) clearTimeout(timer)
             timer = setTimeout(() => {
-              sseBroadcast('update', o[1] ?? '')
-            }, 100)
+              sseBroadcast('update', changed)
+            }, 40)
           })
         }
       }

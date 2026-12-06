@@ -75,15 +75,15 @@
           </div>
 
           <button
-            v-if="spApi.dragging"
+            v-if="spApi.dragging || spApi.editMode"
             class="sp-edit-quit-btn"
             title="Quit edit mode (save and exit)"
-            @click.stop="quitDragEditing()"
+            @click.stop="quitEditMode()"
           >
             quit edit mode
           </button>
           <div
-            v-if="spApi.dragging && dragSaveState !== 'idle'"
+            v-if="(spApi.dragging || spApi.editMode) && dragSaveState !== 'idle'"
             class="sp-save-chip"
             :class="'sp-save-' + dragSaveState"
             role="status"
@@ -144,6 +144,13 @@
               title="Dev tools"
               @click="toggleDevPane()"
             >◇</button>
+            <button
+              class="sp-nav-btn sp-nav-tool-btn"
+              :class="{ active: spApi.editMode }"
+              aria-label="Edit properties"
+              title="Edit element properties"
+              @click="togglePropsEdit()"
+            >⚙</button>
           </template>
           <div class="sp-nav-more" ref="moreMenuEl">
             <button
@@ -287,6 +294,8 @@
 
     <SpDevPane :visible="showDevPane" :export-fn="spApi.export" @close="showDevPane = false" />
 
+    <SpEditPanel />
+
     <SpGoPrompt
       v-if="showGoPrompt"
       :slides="slides"
@@ -314,6 +323,8 @@ import { useScale } from '../composables/useScale'
 import { useStorage, type NavMode } from '../composables/useStorage'
 import { useSlideRefinement } from '../composables/useSlideRefinement'
 import { quitDragEditing, onDeckIndexChange, dragSaveState, consumeSavedFlash, isDragEditing } from '../composables/dragEditing'
+import { clearEditSelection, installEditSelectionClick, rebindSelection } from '../composables/useEditControls'
+import SpEditPanel from './SpEditPanel.vue'
 import { reconcileOptimistic, lastResolvedTemplate, setOptimisticSnapshotSyncer, optimisticRawSlideSources } from '../composables/optimisticEdits'
 import SpSlide from './SpSlide.vue'
 import SpDevPane from './SpDevPane.vue'
@@ -862,6 +873,10 @@ onMounted(() => {
   document.addEventListener('click', onDocumentClick, true)
   setupIconIfNone(props.seed)
   highlightAllSlides()
+  // Selection-by-click for the descriptor editor: only in the main view while
+  // authoring, so presenting is never hijacked. The no-op dispose keeps the
+  // pointerdown handler alive for the component.
+  installEditSelectionClick(() => viewMode.value === 'main' && config.navMode === 'authoring')
 })
 
 function setupIconIfNone(seed: number) {
@@ -931,6 +946,19 @@ function goToNextEnd() {
 
 function toggleDevPane() {
   showDevPane.value = !showDevPane.value
+}
+
+// Descriptor-driven properties editor: leave both geometry (drag) editing and
+// the panel, and clear the selected element.
+function quitEditMode() {
+  quitDragEditing()
+  clearEditSelection()
+  spApi.editMode = false
+}
+
+function togglePropsEdit() {
+  spApi.editMode = !spApi.editMode
+  if (!spApi.editMode) clearEditSelection()
 }
 
 function setNavMode(mode: NavMode) {
@@ -1107,6 +1135,8 @@ watch(() => config.navMode, (mode, previous) => {
     spApi.showChunkletsBar = true
   } else {
     quitDragEditing()
+    clearEditSelection()
+    spApi.editMode = false
     cancelChunkletPlacement()
     spApi.showChunkletsBar = false
   }
@@ -1135,6 +1165,13 @@ watch(() => spApi.dragging, (on) => {
 function onChunkletKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') cancelChunkletPlacement()
 }
+
+// After a dev-server remount (contentVersion bumps once highlighting settles),
+// rebind the panel selection to the fresh DOM node carrying the same anchor.
+watch(contentVersion, async () => {
+  await nextTick()
+  if (transitionWrapEl.value) rebindSelection(transitionWrapEl.value)
+})
 
 function updateSlides(templateHtml: string) {
   // Defer the rebuild while a drag edit session is live so the deck doesn't
