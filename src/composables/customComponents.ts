@@ -1,6 +1,7 @@
 import { compile, ref, shallowRef, reactive, computed, watch, watchEffect,
-  onMounted, onUnmounted, onUpdated, nextTick, provide, inject, toRef, toRefs } from 'vue'
-import type { Component, RenderFunction } from 'vue'
+  onMounted, onUnmounted, onUpdated, nextTick, provide, inject, toRef, toRefs,
+  getCurrentInstance } from 'vue'
+import type { Component, RenderFunction, ComponentInternalInstance } from 'vue'
 import { readPayload } from './payload'
 import { getResource } from './resources'
 
@@ -23,6 +24,140 @@ import { getResource } from './resources'
 const VUE_WHITELIST = {
   ref, shallowRef, reactive, computed, watch, watchEffect,
   onMounted, onUnmounted, onUpdated, nextTick, provide, inject, toRef, toRefs,
+}
+
+// A per-tag edit-control *spec* (a dict keyed by prop name → control config),
+// the runtime analogue of the Typst `sp-edit(spec, current:)` for pure-HTML
+// decks where there is no `component()` to carry the descriptor. Authored as a
+// top-level `<sp-edit>` block in the `.vue` source (or `spEdit` on a classic
+// `export default`), merged in `controlsOfElement` with any per-instance
+// `data-sp-edit` (instance wins per key).
+export interface EditControlSpec {
+  [key: string]: Record<string, unknown>
+}
+
+// Registered custom-component tag -> its default edit-control spec. Populated
+// on registration so `controlsOfElement` can enrich every instance of a tag.
+const defaultEditControlsByTag: Record<string, EditControlSpec> = {}
+
+/** The default edit-control spec registered for `tag`, or undefined. */
+export function defaultEditControls(tag: string): EditControlSpec | undefined {
+  return defaultEditControlsByTag[tag]
+}
+
+/**
+ * Register (or replace) the default edit-control spec for `tag`. Used by
+ * plugin-authored components: a component object may carry `__spEdit`, and the
+ * plugin's `registerComponent` records it here so all instances are editable.
+ */
+export function registerDefaultEditControls(tag: string, comp: Component): void {
+  const spec = (comp as { __spEdit?: EditControlSpec }).__spEdit
+  if (spec) defaultEditControlsByTag[tag] = spec
+  associateComponentTag(tag, comp)
+}
+
+// Reverse map from a compiled component *type object* back to the tag it was
+// registered under. This is how we resolve a custom component's `<sp-edit>`
+// descriptor from its *rendered* host element when the template root isn't the
+// same tag name. `<message-box>` renders a `<div class="sp-message-box-layer">`,
+// so `host.tagName` is `div` and tells us nothing about the component. But the
+// mounted instance's `type` is the exact component object registered under the
+// tag, so `tagByType` lets us find `message-box` and its descriptor.
+const tagByType = new WeakMap<object, string>()
+
+/** Record that `type` is the component object registered under `tag`. */
+export function associateComponentTag(tag: string, type: object): void {
+  tagByType.set(type, tag)
+}
+
+/** The registered tag name of the custom component mounted on `el`, or undefined. */
+export function componentTagOf(el: Element | null): string | undefined {
+  if (!el) return undefined
+  const inst = getMountedComponentAt(el)
+  if (!inst) return undefined
+  return tagByType.get(inst.type as object)
+}
+
+/**
+ * The `<sp-edit>` default descriptor for the *custom component* hosting `el`,
+ * regardless of what element the template actually renders as its root. Falls
+ * back to the element's own tag name when it isn't a mounted custom component.
+ */
+export function defaultControlsForElement(el: Element | null): EditControlSpec | undefined {
+  if (!el) return undefined
+  const tag = componentTagOf(el) ?? el.tagName.toLowerCase()
+  return defaultEditControls(tag)
+}
+
+// The set of tags the deck treats as "editable elements" for global editable
+// indexing (annotateEditableWithIndex + server/optimistic locators). Base tags
+// are `sp-drag`/`sp-slide`; custom component tags are added on boot so their
+// instances carry a stable `:editable-index` for HTML set-prop + reconciliation.
+let currentEditableTags: string[] = ['sp-drag', 'sp-slide']
+
+/** Fuse base editable tags with the deck's custom component tags. */
+export function setCurrentEditableTags(tags: string[]): void {
+  currentEditableTags = [...new Set(['sp-drag', 'sp-slide', ...tags])]
+}
+
+/** Regex alternation source matching every editable tag (for locators). */
+export function editableTagPatternSource(): string {
+  return currentEditableTags.join('|')
+}
+
+/** The current ordered list of editable tags (sp-drag, sp-slide, + custom tags). */
+export function currentEditableTagsList(): string[] {
+  return [...currentEditableTags]
+}
+
+/**
+ * Mounted custom-component instances, keyed by their host element. Populated
+ * by the setup wrapper injected in compileSFC, so the live-edit panel can patch
+ * a selected component's props in place (optimistically) without a remount.
+ */
+const mountedComponents = new Map<Element, ComponentInternalInstance>()
+
+/** The mounted custom-component instance whose host is `el`, or null. */
+export function getMountedComponentAt(el: Element | null): ComponentInternalInstance | null {
+  if (!el) return null
+  return mountedComponents.get(el) ?? null
+}
+
+/** Iterate every currently-mounted custom component instance (host + instance). */
+export function eachMountedComponent(cb: (el: Element, instance: ComponentInternalInstance) => void): void {
+  for (const [el, instance] of mountedComponents) cb(el, instance)
+}
+
+/** Read the current value of a custom component's declared prop, or undefined. */
+export function readComponentProp(el: Element | null, key: string): unknown {
+  const instance = getMountedComponentAt(el)
+  return instance?.props?.[key]
+}
+
+function registerMounted(instance: ComponentInternalInstance | null) {
+  const el = (instance?.vnode?.el ?? (instance as any)?.subTree?.el) as Element | null
+  if (instance && el) mountedComponents.set(el, instance)
+}
+
+function unregisterMounted(instance: ComponentInternalInstance | null) {
+  const el = (instance?.vnode?.el ?? (instance as any)?.subTree?.el) as Element | null
+  if (instance && el) mountedComponents.delete(el)
+}
+
+/**
+ * Optimistically set a prop of a mounted custom component in place. Returns
+ * whether the patch was applied (the element is a tracked custom component).
+ * Does not persist anywhere — callers still POST the write to source.
+ */
+export function patchComponentProps(el: Element | null, key: string, value: unknown): boolean {
+  const instance = getMountedComponentAt(el)
+  if (!instance || !instance.props) return false
+  try {
+    ;(instance.props as Record<string, unknown>)[key] = value
+    return true
+  } catch {
+    return false
+  }
 }
 
 export interface SFCComponentDecl {
@@ -73,7 +208,11 @@ export async function loadCustomComponents(
       continue
     }
     try {
-      loaded[d.tag] = compileSFC(source)
+      const comp = compileSFC(source)
+      loaded[d.tag] = comp
+      associateComponentTag(d.tag, comp)
+      const spec = (comp as { __spEdit?: EditControlSpec }).__spEdit
+      if (spec) defaultEditControlsByTag[d.tag] = spec
     } catch (e) {
       console.warn(`[sp-components] failed to compile <${d.tag}>:`, e)
     }
@@ -124,7 +263,8 @@ function decodeHtmlEntities(text: string): string {
 // ---------------------------------------------------------------------------
 
 interface SFCBlock {
-  tag: 'template' | 'script' | 'style'
+  // `sp-edit` is a declarative per-tag edit-control block (see compileSFC).
+  tag: 'template' | 'script' | 'style' | 'sp-edit'
   attrs: Record<string, string>
   content: string
 }
@@ -145,7 +285,7 @@ export function parseSFC(source: string): SFCBlock[] {
   while (pos < source.length) {
     const open = source.indexOf('<', pos)
     if (open === -1) break
-    const gem = /^\s*(template|script|style)\b/.exec(source.slice(open + 1))
+    const gem = /^\s*(template|script|style|sp-edit)\b/.exec(source.slice(open + 1))
     if (!gem) { pos = open + 1; continue }
     const tag = gem[1] as SFCBlock['tag']
     const openEnd = source.indexOf('>', open)
@@ -196,23 +336,35 @@ export function compileSFC(source: string, tag?: string): Component {
   const template = blocks.find(b => b.tag === 'template')
   const scriptSetup = blocks.find(b => b.tag === 'script' && b.attrs.setup !== undefined)
   const classicScript = blocks.find(b => b.tag === 'script' && b.attrs.setup === undefined)
-
-  let render: RenderFunction | undefined
-  if (template) render = compile(template.content)
+  const editBlock = blocks.find(b => b.tag === 'sp-edit')
 
   for (const b of blocks) {
     if (b.tag === 'style') injectGlobalStyle(b.content)
   }
 
-  if (scriptSetup) {
-    const { setup, options } = rewriteScriptSetup(scriptSetup.content, where)
-    return { ...options, setup, render }
+  let r = buildBaseComponent(template, scriptSetup, classicScript, editBlock, where)
+  return r
+}
+
+// Read + evaluate the `<sp-edit>` block content (a JS object literal) into the
+// edit-control spec, or the classic `export default { spEdit: … }` option.
+function readEditSpec(editBlock: SFCBlock | undefined, component: Record<string, unknown>): EditControlSpec | undefined {
+  if (editBlock && editBlock.content.trim()) {
+    try {
+      const v = evalSpecLiteral(editBlock.content)
+      if (v && typeof v === 'object') return v as EditControlSpec
+    } catch (e) {
+      console.warn('[sp-components] could not parse <sp-edit> block:', e)
+    }
   }
-  if (classicScript) {
-    const comp = evalClassicScript(classicScript.content, where)
-    return { ...comp, render: (comp as any).render ?? render, setup: (comp as any).setup }
-  }
-  return { render }
+  const opt = component.spEdit ?? component.__spEdit
+  if (opt && typeof opt === 'object') return opt as EditControlSpec
+  return undefined
+}
+
+function evalSpecLiteral(text: string): unknown {
+  const fn = new Function('Vue', `${preamble('Vue')}\nreturn (${text});`)
+  return fn(VUE_WHITELIST)
 }
 
 function injectGlobalStyle(css: string): void {
@@ -220,6 +372,47 @@ function injectGlobalStyle(css: string): void {
   const el = document.createElement('style')
   el.textContent = css
   document.head.appendChild(el)
+}
+
+// Wrap a compiled component's setup so every mounted instance is tracked in the
+// `mountedComponents` registry for optimistic in-place prop patching. Lifecycle
+// hooks resolve against the instance being set up, so onMounted/onUnmounted
+// here attach to the same instance the wrapper is invoked for.
+function trackableSetup(setup: (props: any, ctx: any) => any) {
+  return function (this: unknown, props: any, ctx: any) {
+    const inst = getCurrentInstance()
+    if (inst) {
+      onMounted(() => registerMounted(inst))
+      onUnmounted(() => unregisterMounted(inst))
+    }
+    return setup.call(this, props, ctx)
+  }
+}
+
+function buildBaseComponent(
+  template: SFCBlock | undefined,
+  scriptSetup: SFCBlock | undefined,
+  classicScript: SFCBlock | undefined,
+  editBlock: SFCBlock | undefined,
+  where: string,
+): Record<string, unknown> {
+  let render: RenderFunction | undefined
+  if (template) render = compile(template.content)
+
+  let comp: Record<string, unknown>
+  if (scriptSetup) {
+    const { setup, options } = rewriteScriptSetup(scriptSetup.content, where)
+    comp = { ...options, setup: setup ? trackableSetup(setup) : undefined, render }
+  } else if (classicScript) {
+    const c = evalClassicScript(classicScript.content, where)
+    comp = { ...c, render: (c as any).render ?? render, setup: (c as any).setup ? trackableSetup((c as any).setup) : undefined }
+  } else {
+    comp = { render }
+  }
+
+  const spec = readEditSpec(editBlock, comp)
+  if (spec) (comp as any).__spEdit = spec
+  return comp
 }
 
 // --- classic `<script>`: `export default {…}` evaluated -------------------
@@ -443,14 +636,87 @@ function mergeEmits(emits: unknown, name: string): unknown {
   return base
 }
 
+// Collect only **top-level** bindings of the `<script setup>` body — i.e.
+// declarations that are NOT inside a nested `{ ... }` block (function bodies,
+// `if`/`for`/`try` blocks, object literals). The compiled setup returns these
+// names so the template can use them. A naive global `const X` scan is wrong:
+// it would also pick `parts`/`x`/`y` declared inside a component's helper
+// function like `rectStyle()`, and the generated `return { parts, … }` would
+// throw `ReferenceError` at setup time. So we track brace depth and only keep
+// declarations whose keyword sits at depth 0.
 function collectTopLevelBindings(body: string): string[] {
   const names: string[] = []
   const seen = new Set<string>()
-  const add = (n: string) => { if (n && !seen.has(n) && /^[$A-Z_a-z]/.test(n)) { seen.add(n); names.push(n) } }
-  const decl = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g
-  let m: RegExpExecArray | null
-  while ((m = decl.exec(body)) !== null) add(m[1])
-  const fn = /\bfunction\s+([A-Za-z_$][\w$]*)/g
-  while ((m = fn.exec(body)) !== null) add(m[1])
+  const add = (n: string) => { if (n && /^[$A-Z_a-z]/.test(n)) { seen.add(n); names.push(n) } }
+
+  let depth = 0
+  let i = 0
+  const len = body.length
+
+  const skip = (n: number) => { i += n }
+
+  function skipString(quote: string): void {
+    i++ // opening quote
+    while (i < len) {
+      if (body[i] === '\\') { i += 2; continue }
+      if (body[i] === quote) { i++; return }
+      i++
+    }
+  }
+  function skipTemplate(): void {
+    i++ // opening backtick
+    while (i < len) {
+      if (body[i] === '\\') { i += 2; continue }
+      if (body[i] === '`') { i++; return }
+      if (body[i] === '$' && body[i + 1] === '{') {
+        // Interpolation: treat the brace pair as one expression blob and skip
+        // to the matching `}`. We naively nest on inner `{` so brace depth
+        // stays balanced for the top-level scan.
+        let n = 1
+        i += 2
+        while (i < len && n > 0) {
+          if (body[i] === '\\') { i += 2; continue }
+          if (body[i] === '{') n++
+          else if (body[i] === '}') n--
+          i++
+        }
+        continue
+      }
+      i++
+    }
+  }
+  function skipLineComment(): void {
+    while (i < len && body[i] !== '\n') i++
+  }
+  function skipBlockComment(): void {
+    while (i < len && !(body[i] === '*' && body[i + 1] === '/')) i++
+    i += 2
+  }
+
+  // Token buffer for detecting the `const|let|var|function` keyword.
+  // We read a small lookahead at depth 0 and, if it matches a decl keyword
+  // followed by an identifier, record it.
+  const kwRe = /\b(const|let|var|function)\s+([$A-Z_a-z][$\w]*)/y
+  while (i < len) {
+    const c = body[i]
+    if (c === '/' && body[i + 1] === '/') { skipLineComment(); continue }
+    if (c === '/' && body[i + 1] === '*') { skipBlockComment(); continue }
+    if (c === "'") { skipString("'"); continue }
+    if (c === '"') { skipString('"'); continue }
+    if (c === '`') { skipTemplate(); continue }
+    if (c === '{') { depth++; i++; continue }
+    if (c === '}') { depth = Math.max(0, depth - 1); i++; continue }
+
+    if (depth === 0) {
+      kwRe.lastIndex = i
+      const m = kwRe.exec(body)
+      if (m) {
+        add(m[2])
+        i = kwRe.lastIndex
+        continue
+      }
+    }
+    i++
+  }
   return names
 }

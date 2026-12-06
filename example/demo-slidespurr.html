@@ -9,7 +9,7 @@
 <body>
 
  <script type="text/html" class="sp-components" data-sp-components>
-   [{"tag":"js-counter","src":"JS-Counter.vue"}]
+   [{"tag":"js-counter","src":"JS-Counter.vue"},{"tag":"message-box","src":"MessageBox.vue"}]
  </script>
 
  <script type="text/html" class="sp-content">
@@ -184,6 +184,21 @@
     </sp-drag>
   </sp-slide>
 
+  <sp-slide class="eg-rect-edit">
+    <h3>Descriptor-driven rect editing</h3>
+    <p>Custom components can expose one or more draggable <code>rect</code> controls via their <code>&amp;lt;sp-edit></code> descriptor.</p>
+    <message-box
+      :box="'280|543|600|320|-30.3'"
+      :badge="'310|911|258|117|0'"
+      text="Hello from MessageBox"
+      badge-text="2"
+      color="#ffffff"
+      bg="#7c3aed"
+      badge-bg="#f59e0b"
+      font-size="30"
+    ></message-box>
+  </sp-slide>
+
   <sp-slide class="eg-draggables">
     <h3>Draggable Elements</h3>
     <p><code>&amp;lt;sp-drag>stuff&amp;lt;/sp-drag></code> creates a <span style="opacity: 0.2;">draggable box</span></p>
@@ -203,7 +218,7 @@
     </sp-drag>
     <sp-pause />
     <sp-drag style="background: rgb(255 255 0 / 0.5);" title="like in the example, rbox is added on first move">stuff</sp-drag>
-    <sp-drag rbox="953|515|892|184|23.8">
+    <sp-drag rbox="1069|58|642|283|0">
       <div class="eg-fill eg-center eg-textcenter" style="--eg-hue: 120;">One more box <br/>(fill and center+vcenter)</div>
     </sp-drag>
   </sp-slide>
@@ -232,7 +247,7 @@
 
   <sp-slide class="eg-draggables">
    <h3 title="Exact same locations, should not blink, also should move the right one.">Draggable 2 (test)</h3>
-    <sp-drag rbox="1076|107|642|283|0">
+    <sp-drag rbox="1181|306|642|283|0">
       <div class="eg-natural eg-textcenter" style="--eg-hue: 270; ">Draggable box <br/>(natural size)</div>
     </sp-drag>
     <sp-drag rbox="953|515|892|184|23.8">
@@ -1165,7 +1180,7 @@ await createSlidesPurryst({
   </sp-chunk>
 </script>
 
-<div id="sp-presentation" data-design-width="1920" data-design-height="1080" data-author="SlidesPurryst"></div>
+<div id="sp-presentation" data-design-width="1920" data-design-height="1080" data-author="SlidesPurryst" data-sp-filepath="example/demo-slidespurr.html"></div>
 
 <script type="text/html" id="sp-init">
 {"jsMounted": "console.log('sp-init js-mounted: booted with', window.__sp__.total, 'slides')"}

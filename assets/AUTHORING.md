@@ -773,6 +773,62 @@ way.
 so the properties panel and the drag handles converge on the same `rbox`
 argument.
 
+### 9.1.1 Custom Vue components (the runtime descriptor)
+
+Custom SFC components (§ plugins / runtime compilation) get the same descriptor
+editing layer **for free**, including source persistence back to the `.html`
+deck. Put a `<sp-edit>` block at the bottom of the `.vue` file — outside
+`<template>` and `<script setup>` — with a JSON object mapping each prop name to
+a control descriptor:
+
+```html
+<sp-edit>
+{
+  box:      { kind: 'rect',   label: 'box' },
+  badge:    { kind: 'rect',   label: 'badge' },
+  text:     { kind: 'string', label: 'text' },
+  bg:       { kind: 'string', label: 'background' },
+  fontSize: { kind: 'range',  min: 10, max: 64, step: 1, label: 'font size' },
+}
+</sp-edit>
+```
+
+The framework parses this block **at runtime** (there is no build step for custom
+SFCs) and treats it as the per-`tag` *default descriptor*, merged into every
+instance of that tag. Controls of kind `rect` keyed to a prop become both:
+
+- a row in the properties panel, and
+- an **on-slide drag overlay** in authoring mode.
+
+For a `rect` control the component marks the draggable region(s) with a
+`data-rect="<key>"` attribute — the value is the control key. `MessageBox.vue`
+(see the `demo-slidespurr.html` deck) exposes **two** such regions:
+
+```html
+<div data-rect="box" :style="boxStyle">…</div>
+<div data-rect="badge" :style="badgeStyle">…</div>
+```
+
+In authoring mode each `rect` control draws a move/resize/rotate overlay over its
+region (found via `data-rect`, mirroring the descriptor). The coordinates live in
+the component's prop as a `x|y|w|h|rotate` string (here `box="420|220|600|320|0"`);
+the overlay is a clean from-scratch layer (not `sp-drag`), so a component may
+expose **any number** of independently draggable rects. Dragging updates the
+region's inline style live; on gesture end a `set-prop` is posted that rewrites
+the `:box="…"` / `:badge="…"` attribute in the `.html` source in place.
+
+Editing entry differs from classic `<sp-drag>`: because the overlay *owns* its
+selection, a **single click/mousedown** (no double-click) on a draggable region
+— or on the component's host element — enters editing immediately, opens the
+properties panel, and starts the drag. While in authoring mode, draggable
+regions and the component host are visually marked for editing on **mouse hover**,
+and single-finger touch starts editing + dragging on touch devices too. Clicking
+empty slide space or pressing `Esc` commits and clears the selection.
+
+Custom components remain bound to the "default-editable" set only on the tags
+they declare in the deck config's custom-component list; a `rect` control without
+a matching `data-rect` region simply has no overlay (its panel row still works).
+
 ## 10. Table of contents
 
 ```html

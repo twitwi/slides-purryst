@@ -23,7 +23,8 @@ import { lastResolvedTemplate } from './composables/optimisticEdits'
 import { resolveTopIncludes } from './composables/resolveIncludes'
 import { parseChunkletsFromText, mergeChunkletDefs } from './composables/useChunklets'
 import { processContentStyles } from './composables/styles'
-import { readComponentDeclarators, loadCustomComponents } from './composables/customComponents'
+import { readComponentDeclarators, loadCustomComponents, setCurrentEditableTags, associateComponentTag } from './composables/customComponents'
+import { reconcileComponentProps } from './composables/componentEditOptimistic'
 import {
   readPayload, getContentHtml, getChunkletFragments, getConfig, getInitEl, deepMerge,
   extractContentHtml,
@@ -218,6 +219,14 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
   }
   // TODO lifecycle: probably add a initPlugin (or onConfigParsed, cleaner than doing it in activate()) call + later onWillCreateApp?
 
+  // The deck's editable elements are `sp-drag`/`sp-slide` plus every registered
+  // custom component tag (declared SFCs + plugin-authored). This drives the
+  // global editable-index annotation (and the server/live locators that share
+  // the same tag set), so default-editable custom components get a stable
+  // `:editable-index` and the HTML set-prop writer can find them.
+  const editableTags = [...new Set([...declaredTags, ...Object.keys(registry._customComponents)])]
+  setCurrentEditableTags(editableTags)
+
   const raw = {} as Record<'before'|'after',string>
 
   let contentRoot: Element | null = null
@@ -228,7 +237,7 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
     const resolvedHtml = await resolveTopIncludes(rawHtml)
     lastResolvedTemplate.value = resolvedHtml
     rawSlideSources.push(...extractRawSlideSources(resolvedHtml))
-    const fixedHtml = wrapEmojisInSvg(annotateEditableWithIndex(fixVoidElementsHtml(resolvedHtml)))
+    const fixedHtml = wrapEmojisInSvg(annotateEditableWithIndex(fixVoidElementsHtml(resolvedHtml), editableTags))
     contentRoot = document.createElement('div')
     contentRoot.innerHTML = fixedHtml
     // Normalize styles before slides/before/after are serialized: extract global
@@ -376,11 +385,13 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
   const customComponents = await loadCustomComponents()
   for (const [tag, comp] of Object.entries(customComponents)) {
     app.component(tag, comp)
+    associateComponentTag(tag, comp)
   }
   // Plugin-authored components (already-compiled objects, registered via
   // `PluginAPI.registerComponent` during activate, which runs before mount).
   for (const [tag, comp] of Object.entries(registry._customComponents)) {
     app.component(tag, comp)
+    associateComponentTag(tag, comp)
   }
 
   if (typeof globalThis !== 'undefined') {
@@ -437,11 +448,17 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
             // Same normalization as boot: convert in-slide `<style>` to `<sp-style>`
             // and pull out globals, then inject the globals into the sp-global layer.
             const d = document.createElement('div')
-            d.innerHTML = wrapEmojisInSvg(annotateEditableWithIndex(fixVoidElementsHtml(resolvedHtml)))
+            d.innerHTML = wrapEmojisInSvg(annotateEditableWithIndex(fixVoidElementsHtml(resolvedHtml), editableTags))
             applyGlobalStyles(processContentStyles(d))
             vm.updateSlides?.(d.innerHTML)
             // The new DOM now reflects the write: show "saved".
             await nextTick()
+            // Freshly remounted custom components must be topped back up with any
+            // committed-but-not-yet-confirmed optimistic prop writes (the write
+            // baked into source may not have reached this render yet).
+            reconcileComponentProps(document.body)
+            await nextTick()
+            reconcileComponentProps(document.body)
             dragSaveSettled()
           })().catch(() => {})
         }

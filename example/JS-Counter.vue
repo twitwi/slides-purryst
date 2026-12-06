@@ -18,6 +18,23 @@ function increment() { count.value++ }
 function decrement() { count.value-- }
 </script>
 
+<!--
+  Per-tag default edit-control spec. This is merged client-side into every
+  instance of <js-counter>, so the live panel can edit `initial` even where a
+  deck only writes `<js-counter :initial="…">` with no per-instance descriptor.
+-->
+<sp-edit>
+{
+  initial: {
+    kind: 'number',
+    min: 0,
+    max: 100,
+    step: 1,
+    label: 'Initial value',
+  },
+}
+</sp-edit>
+
 <style>
 .js-demo-counter { display: inline-block; font-family: sans-serif; }
 .js-demo-counter-btns { display: flex; gap: 0.5rem; margin-top: 0.5rem; }

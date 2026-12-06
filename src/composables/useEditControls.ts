@@ -18,6 +18,15 @@ import {
   dragSaveSettled,
   dragSaveFailed,
 } from './dragEditing'
+import {
+  componentTagOf,
+  defaultControlsForElement,
+  getMountedComponentAt,
+  patchComponentProps,
+  currentEditableTagsList,
+  type EditControlSpec,
+} from './customComponents'
+import { notePendingComponentProp, dropPendingComponentProp } from './componentEditOptimistic'
 
 /** World-coordinate / source anchor for a `set-prop` write. */
 export interface EditSite {
@@ -26,6 +35,10 @@ export interface EditSite {
   offset?: number
   fn?: string
   ord?: number
+  /** For pure-HTML decks: the global editable index locating the element in source. */
+  editableIndex?: number
+  /** The tag of the editable element (used by the HTML writer). */
+  tag?: string
 }
 
 export interface EditControl {
@@ -97,6 +110,26 @@ export function siteOfElement(el: Element): EditSite {
   if (typeof site.offset === 'number') out.offset = site.offset
   if (typeof site.fn === 'string') out.fn = site.fn
   if (typeof site.ord === 'number') out.ord = site.ord
+  // Pure-HTML deck: an element can be reached through a global editable index
+  // even without a rich `#fn(...)` anchor. Fall back to the `:editable-index`
+  // attribute stamped by annotateEditableWithIndex, and to the deck file on
+  // `#sp-presentation[data-sp-filepath]` for the source file.
+  if (typeof site.editableIndex === 'number') out.editableIndex = site.editableIndex
+  const attrIndex = el.getAttribute('editable-index') ?? el.getAttribute(':editable-index')
+  if (out.editableIndex === undefined && attrIndex != null && attrIndex !== '') {
+    const n = parseInt(attrIndex, 10)
+    if (!Number.isNaN(n)) out.editableIndex = n
+  }
+  if (typeof site.tag === 'string') out.tag = site.tag
+  // Resolve the *registered* component tag even when the SFC's template root
+  // renders as something else (e.g. `<message-box>` -> `<div class="sp-...">`),
+  // so the server routes the write into the right `#c("message-box", ...)` call
+  // rather than the enclosing `#slide`.
+  if (out.tag === undefined) out.tag = componentTagOf(el) ?? el.tagName.toLowerCase()
+  if (!out.file) {
+    const fp = document.querySelector('#sp-presentation')?.getAttribute('data-sp-filepath')
+    if (fp) out.file = fp
+  }
   return out
 }
 
@@ -105,20 +138,77 @@ export function controlsOfElement(el: Element): EditControl[] {
   const raw = el.getAttribute('data-sp-edit')
   const parsed = parseJson<{ controls?: unknown }>(raw)
   const list = parsed?.controls
-  if (!Array.isArray(list)) return []
-  return list
-    .map((c) => (typeof c === 'object' && c !== null ? c : null))
-    .filter((c): c is EditControl => !!c && typeof (c as any).key === 'string')
+  const baseControls: EditControl[] = []
+  if (Array.isArray(list)) {
+    for (const c of list) {
+      if (typeof c === 'object' && c !== null && typeof (c as any).key === 'string') {
+        baseControls.push(c as EditControl)
+      }
+    }
+  }
+
+  // Merge the per-tag default spec (from the component's `<sp-edit>` block) with
+  // this instance's own controls. Instance wins per key; default-only keys are
+  // appended (values are backfilled from the live instance in selectEditElement).
+  //
+  // A pure-HTML custom component's host carries no `data-sp-edit` attribute, so
+  // `baseControls` is empty and the controls come entirely from its tag's
+  // default spec — hence this must NOT short-circuit when the attribute is gone.
+  const defaultSpec = defaultControlsForElement(el)
+  if (!defaultSpec) return baseControls
+
+  const byKey = new Map<string, EditControl>()
+  for (const c of baseControls) byKey.set(c.key, c)
+  const merged = [...baseControls]
+  for (const [key, cfg] of Object.entries(defaultSpec)) {
+    if (byKey.has(key)) continue
+    if (!cfg || typeof cfg !== 'object') continue
+    const control: EditControl = { key, kind: String(cfg.kind ?? 'string') }
+    for (const k of ['min', 'max', 'step', 'label', 'options', 'placeholder', 'default'] as const) {
+      if (cfg[k] !== undefined) (control as any)[k] = cfg[k]
+    }
+    merged.push(control)
+  }
+  return merged
+}
+
+/** Backfill `value` for default-only controls from the mounted instance's props. */
+export function backfillControlValues(el: Element | null, controls: EditControl[]): EditControl[] {
+  if (!el) return controls
+  const instance = getMountedComponentAt(el)
+  const props = instance?.props as Record<string, unknown> | undefined
+  if (!props) return controls
+  return controls.map(c => {
+    if (c.value !== undefined) return c
+    const v = props[c.key]
+    return v === undefined ? c : { ...c, value: v as never }
+  })
 }
 
 export function isEditableEl(el: Element): boolean {
-  return !!el.getAttribute('data-sp-edit-site')
+  return !!el.getAttribute('data-sp-edit-site') || isDefaultEditable(el)
+}
+
+function isDefaultEditable(el: Element): boolean {
+  return !!defaultControlsForElement(el) && !!getMountedComponentAt(el)
 }
 
 /** Does `el` (or an ancestor) carry an edit descriptor? Returns the element. */
 export function editableTargetFrom(e: EventTarget | null): Element | null {
   if (!(e instanceof Element)) return null
-  return e.closest('[data-sp-edit]')
+  let el: Element | null = e
+  while (el && el !== document.documentElement) {
+    if (el.getAttribute?.('data-sp-edit')) return el
+    // Pure-HTML default-editable custom component (no `data-sp-edit` attr but
+    // the component's tag declares controls in its `<sp-edit>` block and it's
+    // mounted). Uses the *component* tag via defaultControlsForElement, so a
+    // component whose root element is a different tag still resolves.
+    if (el.isConnected && defaultControlsForElement(el) && getMountedComponentAt(el)) {
+      return el
+    }
+    el = el.parentElement
+  }
+  return null
 }
 
 /**
@@ -129,7 +219,7 @@ export function selectEditElement(el: Element | null) {
   if (selectionLocked()) return
   if (el) {
     editSelection.element = el as HTMLElement
-    editSelection.controls = controlsOfElement(el)
+    editSelection.controls = backfillControlValues(el, controlsOfElement(el))
     editSelection.site = siteOfElement(el)
     lastSiteJson = (el.getAttribute('data-sp-edit-site') ?? '').trim() || null
     hasEditSelection.value = true
@@ -171,7 +261,7 @@ export function rebindSelection(root: ParentNode): boolean {
   }
   if (found) {
     editSelection.element = found as HTMLElement
-    editSelection.controls = controlsOfElement(found)
+    editSelection.controls = backfillControlValues(found, controlsOfElement(found))
     // Re-read the site in case fns/ords shifted.
     editSelection.site = siteOfElement(found)
     return true
@@ -202,17 +292,43 @@ export async function commitControl(
   site?: EditSite
 ): Promise<void> {
   const s = site ?? editSelection.site
-  if (!s.file || !s.fn || s.ord == null) {
+  await commitEditableElement(editSelection.element, s, control, value)
+}
+
+/**
+ * Commit a control value to a specific element + site anchor. The panel commits
+ * via `commitControl` (which targets the current selection); drag/wrapper code
+ * (e.g. a custom component whose geometry lives in an `<sp-drag>` overlay) can
+ * call this directly with an explicit element so the write posts to the right
+ * source even when no separate panel selection is active. The optimistic
+ * in-place prop patch + rollback + save-chip behaviour is identical.
+ */
+export async function commitEditableElement(
+  el: Element | null,
+  siteIn: EditSite,
+  control: EditControl,
+  value: number | string | boolean,
+): Promise<void> {
+  const s = siteIn
+  const typstAnchor = !!(s.file && s.fn && s.ord != null)
+  const htmlAnchor = !!(s.file && s.editableIndex != null)
+  if (!s.file || (!typstAnchor && !htmlAnchor)) {
     dragSaveFailed()
-    throw new Error(`No source anchor for property ${control.key}`)
+    throw new Error(`No writable source anchor for property ${control.key}`)
   }
+
+  // Optimistic in-place patch: if the target element is a mounted custom
+  // component, update its prop immediately (no remount) so the slide reacts
+  // before the server write + refresh land. The pending map lets the refresh
+  // reconciler keep it consistent.
+  const inst = getMountedComponentAt(el)
+  const prevProp = (inst?.props as Record<string, unknown> | undefined)?.[control.key]
+  const wasPatched = patchComponentProps(el, control.key, value)
+  if (wasPatched && s.editableIndex != null) {
+    notePendingComponentProp(s.editableIndex, control.key, value)
+  }
+
   dragSaveBegin()
-  // Old-value guard: the server refuses a write if the arg changed since the
-  // user started editing this control. The `old` sentinel is the panel's cached
-  // `control.value`, which can go stale if the compiled descriptor desyncs from
-  // the source arg (rarely, after a previous edit or a lagging recompile). For
-  // a single-user panel the user's latest drag is authoritative, so when the
-  // server reports such a conflict we retry once *without* the old-value guard.
   const old = control.value
   try {
     let res = await postSetProp(s, control.key, control.kind, value, old)
@@ -222,13 +338,18 @@ export async function commitControl(
       data = await resJson(res)
     }
     if (!res.ok || !data.ok) {
-      dragSaveFailed()
       throw new Error(data.error ?? `set-prop failed (${res.status})`)
     }
-    // Keep the in-panel value current so the UI doesn't regress before refresh.
     control.value = value
     dragSaveSettled()
   } catch (err) {
+    // Roll the in-place patch back so the instance doesn't keep a value the
+    // source rejected, and surface the error (matching the panel's intent).
+    if (wasPatched && s.editableIndex != null) {
+      dropPendingComponentProp(s.editableIndex, control.key)
+      if (prevProp !== undefined) patchComponentProps(el, control.key, prevProp)
+      else if (inst) delete (inst.props as Record<string, unknown>)[control.key]
+    }
     dragSaveFailed()
     throw err
   }
@@ -251,6 +372,11 @@ async function postSetProp(
       value,
       kind,
       old: typeof old === 'string' || typeof old === 'number' || typeof old === 'boolean' ? old : undefined,
+      // For pure-HTML decks the element is located by a global editable index
+      // that the client computed over a tag set (sp-drag/sp-slide + any registered
+      // custom component tags). Send that set so the server counts the same way
+      // and lands on the same element.
+      editableTags: site.editableIndex != null ? currentEditableTagsList() : undefined,
     }),
   })
 }
@@ -274,6 +400,10 @@ export function installEditSelectionClick(deferred: () => boolean): () => void {
     const t = e.target as Element | null
     // Clicks on the panel's own controls must not clear the selection.
     if (t && t.closest('.sp-edit-panel')) return
+    // Clicks on the rect-overlay layer are owned by the overlays themselves
+    // (each one selects its host component + enters geometry editing on a single
+    // press). Letting this handler run would clear the very selection we set.
+    if (t && t.closest('.sp-comp-edit-layer')) return
     const target = editableTargetFrom(e.target)
     if (target) {
       // Auto-enable editing: a click on an editable element starts editing it.
@@ -296,6 +426,5 @@ export function installEditSelectionClick(deferred: () => boolean): () => void {
 export function refreshSelectionControls() {
   const el = editSelection.element
   if (!el || !el.isConnected) return
-  const list = controlsOfElement(el)
-  if (list.length > 0) editSelection.controls = list
+  editSelection.controls = backfillControlValues(el, controlsOfElement(el))
 }

@@ -3,7 +3,7 @@
 
 #let placed-tag(..args) = [
   // use #drag in [], and not drag in {} so it can be found with string-based processing
-  #drag(rbox: "-744|913|1551|366|35.7", div(
+  #drag(rbox: "-744|926|1551|366|35.7", div(
       div(
       ..if args.pos().len() == 0 {
         ("Some Tag",)

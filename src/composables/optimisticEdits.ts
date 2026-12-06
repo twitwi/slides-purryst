@@ -11,6 +11,7 @@
 
 import { ref } from 'vue'
 import { extractRawSlideSources } from './useSlides'
+import { editableTagPatternSource } from './customComponents'
 
 // editableIndex -> committed `rbox="x|y|w|h|r"` string of the latest POSTed
 // write that has not yet been confirmed by a refresh payload. The editable
@@ -72,11 +73,14 @@ export function optimisticParseAt(index: number): OptimisticDragAttrs | null {
 // Counts editable elements (sp-drag AND sp-slide) in document order, exactly
 // like annotateEditableWithIndex and edit-handler.mjs, and requires the
 // `editableIndex`-th one to be an sp-drag.
-const EDITABLE_TAG_RE = /<(sp-drag|sp-slide)(\s[^>]*)?(\/?)>/gi
+function editableIndexRe(): RegExp {
+  return new RegExp(`<(${editableTagPatternSource()})(\\s[^>]*)?(/?)>`, 'gi')
+}
 
 function findDragBlock(source: string, editableIndex: number): { start: number; end: number; slice: string } | null {
   let count = 0
   let match: RegExpExecArray | null
+  const EDITABLE_TAG_RE = editableIndexRe()
   EDITABLE_TAG_RE.lastIndex = 0
   while ((match = EDITABLE_TAG_RE.exec(source)) !== null) {
     if (count === editableIndex) {

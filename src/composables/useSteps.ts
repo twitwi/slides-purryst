@@ -33,16 +33,16 @@ function parseJumpAt(at: string | null): { relative: boolean; value: number } {
   return { relative: false, value: parseInt(at, 10) }
 }
 
-const EDITABLE_RE = new RegExp(`<(sp-drag|sp-slide)(\\s[^>]*)?(/?)>`, 'gi')
+const EDITABLE_BASE_TAGS = ['sp-drag', 'sp-slide']
 
-// Self-closing normalization lives in a dependency-free module (unit-tested there);
-// re-exported here so existing call sites keep importing it from this module.
-import { fixVoidElementsHtml, setSelfClosableTags } from './selfClosing'
-export { fixVoidElementsHtml, setSelfClosableTags }
+function editableTagRe(extraTags?: string[]): RegExp {
+  const names = [...new Set([...EDITABLE_BASE_TAGS, ...(extraTags ?? [])])]
+  return new RegExp(`<(${names.join('|')})(\\s[^>]*)?(/?)>`, 'gi')
+}
 
-export function annotateEditableWithIndex(html: string): string {
+export function annotateEditableWithIndex(html: string, extraTags?: string[]): string {
   let index = 0
-  return html.replace(EDITABLE_RE, (match, tag, attrs, maybeSlash) => {
+  return html.replace(editableTagRe(extraTags), (match, tag, attrs, maybeSlash) => {
     const annotated = `<${tag} :editable-index="${index}"${maybeSlash || ''}${attrs || ''}>`
     if ((attrs??'').includes(':editable-index=')) {
       return match
@@ -51,6 +51,11 @@ export function annotateEditableWithIndex(html: string): string {
     return annotated
   })
 }
+
+// Self-closing normalization lives in a dependency-free module (unit-tested
+// there); re-exported here so existing call sites keep importing it from here.
+import { fixVoidElementsHtml, setSelfClosableTags } from './selfClosing'
+export { fixVoidElementsHtml, setSelfClosableTags }
 
 export function wrapEmojisInSvg(html: string): string {
   // Matches only Unicode Emoji Presentation characters

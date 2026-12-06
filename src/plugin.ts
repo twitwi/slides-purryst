@@ -3,6 +3,7 @@ import type { Component } from 'vue'
 import type { KeymapSetupFn } from './keymap/types'
 import type { AnimCommandHandler, ActionTypeHandler } from './animCommands'
 import { registerAnimCommand, registerAnimActionType } from './animCommands'
+import { registerDefaultEditControls } from './composables/customComponents'
 import { spApi } from './sp-api'
 
 export function injectStyle(css: string) {
@@ -43,7 +44,10 @@ export const registry = {
       addAnimActionType:   d.includes('anim')            ? noop : (type: string, handler: ActionTypeHandler) => this._animActionTypes.push({ type, handler }),
       injectStyle:         d.includes('style')           ? noop : injectStyle,
       addChunklet:         d.includes('chunklet')        ? noop : (def: ChunkDef) => spApi.chunkletDefs.push(def),
-      registerComponent:   d.includes('component')        ? noop : (name: string, comp: Component) => { this._customComponents[name] = comp },
+      registerComponent:   d.includes('component')        ? noop : (name: string, comp: Component) => {
+        this._customComponents[name] = comp
+        registerDefaultEditControls(name, comp)
+      },
       addDomTransform:     d.includes('domTransform')    ? noop : (fn: Transformer) => this._domTransforms.push(fn),
       addSlideRefinement:  d.includes('slideRefinement') ? noop : (refinement: SlideRefinement) => this._slideRefinements.push(refinement),
     }

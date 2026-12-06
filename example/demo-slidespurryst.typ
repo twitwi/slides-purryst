@@ -28,7 +28,7 @@
 
 // Runtime Vue SFC components: declare which `.vue` sources to compile in the
 // browser (no build step). See the "Runtime Vue Components" slide near the end.
-#sp-components(("js-counter", "JS-Counter.vue"))
+#sp-components(("js-counter", "JS-Counter.vue"), ("message-box", "MessageBox.vue"))
 
 // ============================================================
 // Helper: colored boxes (from HTML demo's eg-* pattern)
@@ -1235,10 +1235,34 @@
   browser at runtime — no build step, plain JavaScript only. Try the counter
   (declared as #component("code", [(js-counter)]) above):
 
-  #component("js-counter", attrs: (":initial": "3"))[]
+  #c("js-counter", initial: "15")[]
+
 ]
 
+#slide[
+  == MessageBox — descriptor-driven rect editing
 
+  A custom component can expose *multiple draggable `rect` regions*. This
+  `message-box` (declared in #component("code", [(message-box)]) above) owns two
+  — `box` and `badge` — positioned via its `box` / `badge` props:
+
+  #c("message-box",
+    box: "420|220|600|320|0",
+    badge: "900|180|180|70|0",
+    text: "Of the stuff",
+    badge-text: "cool",
+    color: "#ffffff",
+    bg: "#7c3aed",
+    badge-bg: "#f59e0b",
+    font-size: "26",
+  )[]
+
+  In *authoring* mode, click the box (or its host) to edit: the properties panel
+  opens and drag handles overlay both regions. Dragging/resizing/rotating a
+  handle writes the new #component("code", [x|y|w|h|rotate]) back to the
+  component's prop. The per-`.vue` #component("code", [\<sp-edit>]) block drives
+  what the panel and the on-slide overlays expose.
+]
 // The bibliography is rendered once and registered as a cache entry via
 // `#sp-bibliography` (the bib path is wrapped in `path()` so it resolves
 // against this file). `#slide-bib()` then includes it per slide, filtered at

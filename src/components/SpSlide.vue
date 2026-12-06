@@ -1,6 +1,7 @@
 <template>
   <div :class="slideClass">
     <component :is="comp" />
+    <ComponentEditLayer />
   </div>
 </template>
 
@@ -12,6 +13,7 @@ import { computed, defineComponent, provide, shallowRef, watch } from 'vue'
 import type { Component } from 'vue'
 import type { SlideData, AnimHandle } from '../types'
 import SpStepManager from './SpStepManager.vue'
+import ComponentEditLayer from './ComponentEditLayer.vue'
 
 const props = defineProps<{
   slide: SlideData | null

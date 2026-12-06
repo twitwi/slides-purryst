@@ -63,7 +63,17 @@
   ]
 }
 
+// True when `tag` was declared via `#sp-components(...)`, i.e. it denotes a
+// runtime-loaded custom-Vue-component element. Such tags are always rendered
+// with a `data-sp-edit-site` anchor so the live edit server can re-locate them
+// even when they carry no `sp-edit:` descriptor (the per-`.vue` default spec is
+// merged client-side).
+#let is-component-tag(tag) = context {
+  component-state.get().any(d => d.at("tag") == tag)
+}
+
 #let pending-anno = state("slides-purryst-pending-anno", none)
+
 
 // Low level component that can be used to produce any element.
 // It consumes potential annotations
@@ -94,6 +104,12 @@
     }
     if editable != none {
       out.insert("data-sp-edit", json-values(editable))
+    }
+    // Every registered custom-component tag gets a source anchor so the panel
+    // can re-locate it (merging the `.vue` default spec, if any, client-side).
+    // Non-registered tags only get the anchor when they carry an `sp-edit`.
+    let is-comp = component-state.get().any(d => d.at("tag") == name)
+    if (editable != none or is-comp) {
       out.insert("data-sp-edit-site", json-values(source-site()))
     }
     let joined-body = maybe-body.pos().join("")
