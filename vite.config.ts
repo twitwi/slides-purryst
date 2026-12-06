@@ -74,6 +74,25 @@ export default defineConfig(({ mode }) => {
             req.on('end', () => handleEdit(body, rootDir, req.method as string, res))
           })
 
+          // Serve custom component `.vue` files as raw source text. Without this,
+          // Vite would transform an SFC import (and `?raw` is unavailable for a
+          // plain fetch), and the runtime compiler needs the original source.
+          // Path is resolved relative to the deck dir (watchDir), matching how
+          // `#sp-components(("tag", "charts/MyChart.vue"))` is authored.
+          server.middlewares.use('/__sp_components', (req, res) => {
+            const file = String(req.url).replace(/^\/*/, '') // '/__sp_components/charts/..vue'
+            let path = file
+            const q = path.indexOf('?')
+            if (q !== -1) path = path.slice(0, q)
+            if (!path.endsWith('.vue')) { res.statusCode = 404; res.end('not a .vue'); return }
+            const full = resolve(watchDir, path)
+            let text: string | null = null
+            try { text = readFileSync(full, 'utf-8') } catch {}
+            if (text == null) { res.statusCode = 404; res.end('not found'); return }
+            res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+            res.end(text)
+          })
+
           // Inject SSE client into HTML responses
           server.middlewares.use((req, res, next) => {
             if (!req.url || !req.url.endsWith('.html')) { next(); return }
@@ -127,6 +146,10 @@ export default defineConfig(({ mode }) => {
                   return
                 }
               }
+              // Custom component `.vue` sources are compiled at boot; the in-place
+              // `update` path patches slide content only, so a `.vue` change must be
+              // a full `reload` for `loadCustomComponents` to re-run on the new file.
+              if (changed.endsWith('.vue')) { sseBroadcast('reload', changed); return }
               sseBroadcast('update', changed)
             }, 40)
           })

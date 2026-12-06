@@ -1,4 +1,5 @@
 import type { SlidesPlugin, PluginAPI, Transformer, ChunkDef, SlideRefinement } from './types'
+import type { Component } from 'vue'
 import type { KeymapSetupFn } from './keymap/types'
 import type { AnimCommandHandler, ActionTypeHandler } from './animCommands'
 import { registerAnimCommand, registerAnimActionType } from './animCommands'
@@ -17,6 +18,7 @@ export const registry = {
   _animActionTypes: [] as { type: string; handler: ActionTypeHandler }[],
   _domTransforms: [] as Transformer[],
   _slideRefinements: [] as SlideRefinement[],
+  _customComponents: {} as Record<string, Component>,
   _teardowns: new Map<string, (() => void)[]>(),
 
   // Apply every registered refinement to every `.sp-slide` inside `root`
@@ -41,6 +43,7 @@ export const registry = {
       addAnimActionType:   d.includes('anim')            ? noop : (type: string, handler: ActionTypeHandler) => this._animActionTypes.push({ type, handler }),
       injectStyle:         d.includes('style')           ? noop : injectStyle,
       addChunklet:         d.includes('chunklet')        ? noop : (def: ChunkDef) => spApi.chunkletDefs.push(def),
+      registerComponent:   d.includes('component')        ? noop : (name: string, comp: Component) => { this._customComponents[name] = comp },
       addDomTransform:     d.includes('domTransform')    ? noop : (fn: Transformer) => this._domTransforms.push(fn),
       addSlideRefinement:  d.includes('slideRefinement') ? noop : (refinement: SlideRefinement) => this._slideRefinements.push(refinement),
     }

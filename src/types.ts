@@ -19,6 +19,7 @@ export interface PluginAPI {
   addAnimActionType: (type: string, handler: ActionTypeHandler) => void
   injectStyle: (css: string) => void
   addChunklet: (def: ChunkDef) => void
+  registerComponent: (name: string, comp: Component) => void
   addDomTransform: (fn: Transformer) => void
   addSlideRefinement: (refinement: SlideRefinement) => void
 }

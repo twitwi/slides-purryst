@@ -1,5 +1,6 @@
 #import "chunklet.typ": chunklet-defs
 #import "resource.typ": resource-defs
+#import "component.typ": component-defs
 #import "init.typ": sp-init-defs
 
 #let slides-purryst-presentation(
@@ -64,6 +65,7 @@
         ]
         #chunklet-defs()
         #resource-defs()
+        #component-defs()
         #sp-init-defs()
         #html.elem("div", attrs: presentation-attrs)
         #if useModule [

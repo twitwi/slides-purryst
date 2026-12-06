@@ -2,6 +2,67 @@
 #import "edit.typ": json-values
 #import "source.typ": source-site
 
+// Custom Vue SFC components for Typst authoring.
+//
+// Declare a mapping from a component tag to a source `.vue` file that the client
+// compiles at runtime:
+//
+//   #sp-components(("my-chart", "charts/MyChart.vue"))
+//   #sp-components(("my-chart", "charts/MyChart.vue"), ("other", "other.vue"))
+//
+// Anywhere at the top level of the source (like `#chunklet`, it is a state
+// registration + a no-op element). At render time `component-defs()` emits a
+// single `<script type="text/html" class="sp-components" data-sp-components>`
+// carrier whose content is a JSON array of `{tag, src}` entries.
+//
+// Supported SFC dialect (compiled at runtime in the browser, NOT at build time):
+//   - <template>              compiled by the bundled full-Vue compiler
+//   - <script setup>          plain JavaScript (a client-side rewrite, no TS)
+//   - <script> (classic)      `export default {…}` evaluated
+//   - <style>                 global (appended); <style scoped> is rejected
+// TypeScript (`<script lang="ts">`) and `<style scoped>` are rejected with
+// dedicated error messages by the client.
+
+#let component-state = state("sp-components", ())
+
+#let sp-components(..entries) = {
+  for e in entries.pos() {
+    let tag = e.at(0)
+    let src = e.at(1)
+    component-state.update(defs => defs + ((tag: tag, src: src),))
+  }
+  []
+}
+
+// Escape a value for embedding in a JSON string literal.
+#let json-string(s) = {
+  let out = s.replace("\\", "\\\\").replace("\"", "\\\"")
+  "\"" + out + "\""
+}
+
+#let component-defs() = context {
+  let defs = component-state.get()
+  if defs.len() == 0 {
+    return []
+  }
+  let parts = ()
+  for d in defs {
+    // Property names MUST be quoted: this payload is parsed as JSON on the
+    // client (bare `tag:` would only be valid JS).
+    parts = parts + (
+      "{\"tag\":" + json-string(d.at("tag")) + ",\"src\":" + json-string(d.at("src")) + "}",
+    )
+  }
+  let txt = parts.fold("", (acc, p) => acc + p + ",")
+  txt = txt.trim(",") // trailing comma safety
+  // Wrap as a JSON array; guard `</` -> `<\/` so it cannot close the raw-text
+  // <script> element early (see init.typ / resource.typ conventions).
+  txt = "[" + txt + "]".replace("</", "<\\/")
+  html.elem("script", attrs: (type: "text/html", class: "sp-components", "data-sp-components": ""))[
+    #text(txt)
+  ]
+}
+
 #let pending-anno = state("slides-purryst-pending-anno", none)
 
 // Low level component that can be used to produce any element.

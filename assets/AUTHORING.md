@@ -1036,6 +1036,79 @@ Templates inside slides can access `$sp` (same object as `window.__sp__`) for
 reactive navigation state, e.g. `{{ $sp.currentIndex }}`. `spApi` is also
 available via Vue `provide('sp-api')`.
 
+### 15.1 Runtime `.vue` components (no build step)
+
+Besides the build-time `components` option above, you can declare **plain-JS
+Vue SFCs that are compiled in the browser at runtime** — no bundler, no build
+step. A declarator maps a component tag to a `.vue` source file (or an inlined
+source). In **HTML**, drop a `data-sp-components` carrier in the body:
+
+```html
+<script type="text/html" class="sp-components" data-sp-components>
+  [{"tag":"my-chart", "src":"charts/MyChart.vue"}]
+</script>
+```
+
+In **Typst**, use `#sp-components` (single or multiple entries):
+
+```typst
+#sp-components(("my-chart", "charts/MyChart.vue"))
+#sp-components(("kpi", "kpi.vue"), ("table", "table.vue"))
+```
+
+Then use the tag inside a slide:
+
+```html
+<sp-slide>
+  <my-chart :data="[1,2,3]" />
+</sp-slide>
+```
+
+`src` is resolved to a file under the deck directory (dev) and is re-emitted
+into the standalone export so the component keeps working under `file://`. You
+may also inline the whole SFC with `inline` instead of `src`.
+
+**Supported dialect** — this is a faithful *subset* of SFC, compiled at runtime:
+
+- `<template>` — compiled by the bundled full-Vue compiler.
+- `<script setup>` — plain **JavaScript** (a small client-side rewrite; no
+  compiler-sfc pipeline is shipped).
+- `<script>` (classic) — `export default { … }` is evaluated directly.
+- `<style>` — **global only**, appended to the page head.
+
+**Two hard constraints**, rejected with dedicated error messages (nothing is
+mounted):
+
+- **No TypeScript.** `<script lang="ts">` is refused. Runtime SFCs do not ship
+  a TS compiler, so write plain JavaScript.
+- **No `<style scoped>`.** With no compile-time `scopeId`, scoped styles are
+  impossible at runtime. Use a global `<style>` and namespace your own
+  selectors (e.g. `.my-chart-*`) so they can't leak into the rest of the deck.
+  There is no `scopeId`/`__scopeId` in the runtime build.
+
+Inside `<script setup>` the Composition API is pre-injected, so
+`import { ref, computed, onMounted } from 'vue'` "just works" (only `vue`
+imports are allowed; other modules cannot be loaded at runtime). `defineProps`,
+`defineEmits`, `defineModel` and `defineExpose` are supported.
+
+### 15.2 Components from plugins
+
+Plugins register components through the `PluginAPI`, and they are created
+*after* the app is booted (no declarator needed). Because global registration
+is live, tags declared this way resolve in slide templates immediately:
+
+```ts
+createSlidesPurryst({
+  plugins: [(api) => {
+    api.registerComponent('my-widget', MyWidget)
+  }],
+})
+```
+
+`registerComponent(name, component)` is the plugin counterpart of the
+declarator path: both funnel into `app.component` global registration, so the
+tag can be used inside `#sp-content` just like any other component.
+
 ---
 
 # Part III — Presenting

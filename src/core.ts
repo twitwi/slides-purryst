@@ -23,6 +23,7 @@ import { lastResolvedTemplate } from './composables/optimisticEdits'
 import { resolveTopIncludes } from './composables/resolveIncludes'
 import { parseChunkletsFromText, mergeChunkletDefs } from './composables/useChunklets'
 import { processContentStyles } from './composables/styles'
+import { readComponentDeclarators, loadCustomComponents } from './composables/customComponents'
 import {
   readPayload, getContentHtml, getChunkletFragments, getConfig, getInitEl, deepMerge,
   extractContentHtml,
@@ -183,7 +184,10 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
 
   // Register user components as self-closable before any content is normalized
   // (the pivot baseline set is always included — see `setSelfClosableTags`).
-  setSelfClosableTags(Object.keys(components ?? {}))
+  // Includes tags declared by `data-sp-components` carriers so `<my-chart/>`
+  // normalizes correctly, even though those components are compiled later.
+  const declaredTags = readComponentDeclarators().map(d => d.tag)
+  setSelfClosableTags([...new Set([...Object.keys(components ?? {}), ...declaredTags])])
 
   if (theme) applyThemeClass(String(theme))
   if (variants) applyThemeVariants(typeof variants === 'string' ? variants.split(' ') : variants)
@@ -365,6 +369,20 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
   const liveUpdatesCount = ref(0)
   app.provide('liveUpdatesCount', liveUpdatesCount)
 
+  // Compile + register page-declared custom SFC components before the first
+  // render, so slide templates (`SpSlide` runtime components) can resolve the
+  // tags. `app.component` global registration is what runtime `resolveComponent`
+  // falls back to for unknown tags.
+  const customComponents = await loadCustomComponents()
+  for (const [tag, comp] of Object.entries(customComponents)) {
+    app.component(tag, comp)
+  }
+  // Plugin-authored components (already-compiled objects, registered via
+  // `PluginAPI.registerComponent` during activate, which runs before mount).
+  for (const [tag, comp] of Object.entries(registry._customComponents)) {
+    app.component(tag, comp)
+  }
+
   if (typeof globalThis !== 'undefined') {
     ;(globalThis as any).__sp__ = spApi
   }
@@ -375,6 +393,12 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
 
   ;(app as any).use = async (plugin: SlidesPlugin) => {
     await registry.register(plugin)
+    // Components registered by a plugin that activates after mount still need
+    // to reach the app. Since app.component() is available at any time and
+    // resolveComponent resolves on demand, spot-check the registry each use.
+    for (const [tag, comp] of Object.entries(registry._customComponents)) {
+      app.component(tag, comp)
+    }
     vm.rebuildKeymap()
     return app
   }

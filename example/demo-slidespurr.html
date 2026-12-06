@@ -8,6 +8,10 @@
 </head>
 <body>
 
+ <script type="text/html" class="sp-components" data-sp-components>
+   [{"tag":"js-counter","src":"JS-Counter.vue"}]
+ </script>
+
  <script type="text/html" class="sp-content">
 
   <sp-slide>
@@ -174,6 +178,7 @@
     <h3>Custom Vue Components</h3>
     <p>Custom components work inside slides.</p>
     <my-counter :count="5"></my-counter>
+    <js-counter :initial="3"></js-counter>
     <sp-drag rbox="1334|375|550|559|0" style="font-size: 35px; border: 5px solid gray; background: var(--sp-bg-2); padding: 10px; overflow: scroll;">
       <sp-toc start="3"/>
     </sp-drag>

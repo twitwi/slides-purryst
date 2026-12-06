@@ -179,7 +179,10 @@ Then
 
 WARNING about `file://` mode, any fetch request will fail so:
 
-- loading custom vue components will not work,
+- custom vue components declared at runtime via the `data-sp-components` /
+  `#sp-components` declarator only work when their `.vue` source is in the
+  resource cache (they are re-emitted into a standalone export, so an exported
+  deck keeps working under `file://`),
 - sp-include and sp-svg will not work, unless present in the sp-cache (typically if you exported as standalone from dev pane).
 
 

@@ -67,6 +67,11 @@ export async function exportStandalone(): Promise<void> {
     .map(el => el.outerHTML).join('\n')
   const initScript = getInitEl()?.outerHTML ?? ''
 
+  // Custom SFC component declarators — copy verbatim so the standalone deck
+  // knows the tag→src mapping and compiles the (inlined) sources at boot.
+  const componentsHtml = Array.from(document.querySelectorAll('script[data-sp-components]'))
+    .map(el => el.outerHTML).join('\n')
+
   const initOpts: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(exportInitOptions)) {
     if (v !== undefined && v !== null) initOpts[k] = v
@@ -93,6 +98,7 @@ ${guardScriptClose(slidesHtml)}
 ${chunkletsHtml}
 ${configHtml}
 ${resourceScripts}
+${componentsHtml}
 ${initScript}
 <script src="./slides-purryst.bundle.js"></script>
 <script>

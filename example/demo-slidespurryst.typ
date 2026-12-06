@@ -26,6 +26,10 @@
 // registering here).
 #sp-config(source-functions: ("editable"))
 
+// Runtime Vue SFC components: declare which `.vue` sources to compile in the
+// browser (no build step). See the "Runtime Vue Components" slide near the end.
+#sp-components(("js-counter", "JS-Counter.vue"))
+
 // ============================================================
 // Helper: colored boxes (from HTML demo's eg-* pattern)
 // ============================================================
@@ -263,6 +267,7 @@
 
     You can add any content here, including images and lists.
   ]
+
 ]
 
 // ============================================================
@@ -1220,6 +1225,17 @@
 
   #style(".nice { color: var(--sp-accent); font-size: 1.5em; } .bordered { border: 5px solid var(--sp-accent); }")
 
+]
+
+#slide[
+  == Runtime Vue Components
+
+  Custom `.vue` components declared via
+  #component("code", [\#sp-components(("tag", "file.vue"))]) are compiled in the
+  browser at runtime — no build step, plain JavaScript only. Try the counter
+  (declared as #component("code", [(js-counter)]) above):
+
+  #component("js-counter", attrs: (":initial": "3"))[]
 ]
 
 
