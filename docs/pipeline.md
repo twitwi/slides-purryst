@@ -36,10 +36,11 @@ sandboxed `,,sp-preprocess/<hash>/` dir with symlinks so imports
 | Step | Purpose |
 |---|---|
 | `removeComments` | Strip `//` and `/* */` comments **preserving character positions** (all downstream line numbers stay accurate) |
-| `extractConfig` | Find `#sp-config(source-functions: ...)` — remove it, read extra source-annotation function names |
+| `sourceFunctionsFromComments` | Scan `//source-functions: fn1 fn2` marker comments (raw text, before comment stripping; a trailing `// ...` is a comment; multiple lines union) — extra source-annotation function names |
 | `findCalls` + inject | Insert `#source("file", line)` before every `#slide(` / `#drag(` call (default source functions + configured ones) |
 | `findSRCMarkers` | Replace literal `#SRC` markers with the same `#source(...)` call |
 | `findChunklets` | Locate `#chunklet(...)[...]` bodies verbatim (string/bracket-aware); inject `src: "escaped-body"` param; **exclude** chunk bodies from source annotation; append `#chunklet-defs()` if missing |
+| plugin defs append | Append `#plugin-defs()` (unconditional on the bare path) — it resolves the deck's `#sp-init(plugins:)` list (or the default tuple) and emits the `<script class="sp-plugins">` carrier the client resolves at boot (unified plugins, AUTHORING §20.9) |
 
 The injected `#source(...)` calls set `sp-source-state`
 (`typst/slides-purryst/source.typ`), which `slide()` / `drag()` read to emit
@@ -129,12 +130,19 @@ browser).
    `data-source-file/line`, `:editable-index`, `num`, `steps`) → `SlideData[]`.
 7. `parseRawInto` — extract `<sp-before>` / `<sp-after>` → global header/footer.
 8. Chunklets — read `#sp-chunklets` script text →
-   `parseChunkletsFromText` → `spApi.chunkletDefs`.
+   `parseChunkletsFromText`, merged with the plugin-provided defs already in
+   `spApi.chunkletDefs` (plugin defs first, so page/authored defs win
+   duplicates) → `spApi.chunkletDefs`.
 9. Extract root-level `<sp-style>` / `<style>` → inject into `<head>`.
 10. **Preload pass** — `preloadInclude` (text) / `preloadBinary` (blob) for
     all `sp-include`, `sp-img`, `img[src]` (awaited before mount).
-11. **Plugin registry** — sort by `order`, `activate()` each (anim commands,
-    keymaps, DOM transforms, styles, chunklets).
+11. **Plugin registry** — the `sp-plugins` carrier (read by
+    `getPluginEntries`) is authoritative: `#default` → the client default
+    pack, names → `src/plugins/registry.ts` factories (options included),
+    unknown → warn + skip, dedupe by name; no carrier at all (an HTML deck) →
+    the default pack; an explicit object-form `plugins:` config replaces
+    everything. Sort by `order`, `activate()` each (anim commands, keymaps,
+    DOM transforms, styles, chunklets, components).
 12. Mount `SpPresentation` (slides, raw sources, config, components).
 
 ---
@@ -210,9 +218,10 @@ Anchors come from the preprocessor: `#source(file, line, offset:, fn:, ord:)`
 is injected before annotated calls. `offset` is the exact char offset of the
 `#fn` token in the original file (`removeComments` is length-preserving), with
 `(fn, ord)` as a fallback. Calls carrying `sp-edit:` in their args, and calls of
-functions whose definition carries `sp-edit:`, are auto-anchored; `#sp-config(
-source-functions: (...))` can add names for indirect cases. Imported `.typ`
-files receive the same function list via `extractSourceFunctions`.
+functions whose definition carries `sp-edit:`, are auto-anchored; `//source-
+functions: fn1 fn2` marker comments can add names for indirect cases (a
+trailing `// ...` is a comment; multiple marker lines union). Imported `.typ`
+files scan their own markers (`preprocessTypstImported`).
 
 The browser reads both attributes in `src/composables/useEditControls.ts`,
 keys the selection by `siteId()` (so it survives `updateSlides` remounts via

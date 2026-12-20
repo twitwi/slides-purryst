@@ -69,6 +69,42 @@ export function getChunkletFragments(root: Document = document): string[] {
   return scriptTexts(root, 'sp-chunklets')
 }
 
+/** One resolved plugin entry from the typst carrier (`<script type="text/html"
+ *  class="sp-plugins">`, emitted by `#plugin-defs()`): a string (a registered
+ *  name, the `#default` pack, or a pass-through name) or a `(name:, options:)`
+ *  object (an instantiation with parameters). */
+export interface PluginEntry {
+  name: string
+  options?: Record<string, unknown>
+}
+
+/** All plugin entries from the `sp-plugins` carriers, in document order.
+ *  String entries normalize to `{ name }`; invalid payloads/entries are
+ *  skipped with a warning. `core.ts` resolves them: `#default` → the client
+ *  default pack, names → `src/plugins/registry.ts` factories. */
+export function getPluginEntries(root: Document = document): PluginEntry[] {
+  const out: PluginEntry[] = []
+  for (const text of scriptTexts(root, 'sp-plugins')) {
+    const t = text.trim()
+    if (!t) continue
+    try {
+      const data = JSON.parse(t)
+      if (!Array.isArray(data)) {
+        console.warn('sp-plugins: payload is not a JSON array, skipping', t.slice(0, 80))
+        continue
+      }
+      for (const d of data) {
+        if (typeof d === 'string' && d) out.push({ name: d })
+        else if (d && typeof d.name === 'string') out.push({ name: d.name, options: d.options })
+        else console.warn('sp-plugins: invalid entry, skipping', JSON.stringify(d)?.slice(0, 80))
+      }
+    } catch {
+      console.warn('sp-plugins: could not parse payload', t.slice(0, 80))
+    }
+  }
+  return out
+}
+
 /** All config fragments, parsed as JSON objects, in document order (invalid or
  *  non-object payloads are skipped with a warning). */
 export function getConfigObjects(root: Document = document): Record<string, unknown>[] {

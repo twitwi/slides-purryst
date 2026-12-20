@@ -16,6 +16,15 @@
 //                   (define globals, install plugin hooks, ...).
 //   - `js-mounted`  raw JS run after mount, once `spApi` / `window.__sp__` is
 //                   ready (navigate, tweak config, patch the DOM, ...).
+//   - `plugins`    the deck's plugin list (typst-side; not part of the client
+//                   payload): entries are strings (registry names, `#typst:*` /
+//                   `#default` pack tokens, or names passed through to the
+//                   client) or plugin descriptor objects (typically built by a
+//                   constructor call with parameters). Descriptor objects
+//                   self-register here — their tags reach the `component()`
+//                   gate before slide bodies. Unset → the default
+//                   `("#typst:registered", "#typst:default")`; see
+//                   AUTHORING.md §20.9.
 //
 // Call it at the top level of the deck; `#sp-init-defs()` writes the payload
 // element. On the bare/demo path the preprocessor auto-appends `#sp-init-defs()`;
@@ -25,6 +34,8 @@
 // effect): it stores one payload for `sp-init-defs()`. To share a base config
 // across files and override per deck, build the dict with `merge-config` first
 // and pass it as `config:` — see AUTHORING.md §3.3 for the recipe.
+
+#import "plugins/registry.typ": sp-init-plugins
 
 #let init-state = state("sp-init", none)
 
@@ -68,8 +79,9 @@
 // with `merge-config`. The `state.update` must stay an *unbound* expression
 // statement: Typst treats it as a content action that only takes effect when
 // emitted.
-#let sp-init(config: (:), css: "", js: "", js-mounted: "") = {
+#let sp-init(config: (:), css: "", js: "", js-mounted: "", plugins: none) = {
   init-state.update(_ => (config: config, css: css, js: js, "js-mounted": js-mounted))
+  if plugins != none { sp-init-plugins(plugins) }
   []
 }
 

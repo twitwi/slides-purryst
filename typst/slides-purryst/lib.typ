@@ -17,6 +17,8 @@
 #import "resource.typ": add-resource, resource-defs, slide-bib, sp-bibliography
 #import "component.typ": sp-components, component-defs
 #import "init.typ": sp-init, merge-config, sp-init-defs
+#import "plugins/registry.typ": plugin-defs, register-plugin
+#import "plugins/text-box.typ": text-box
 #import "main.typ": slides-purryst-presentation
 #import "edit.typ": sp-edit
 #import "common-tags.typ": *

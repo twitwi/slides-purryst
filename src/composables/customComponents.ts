@@ -1,6 +1,6 @@
 import { compile, ref, shallowRef, reactive, computed, watch, watchEffect,
   onMounted, onUnmounted, onUpdated, nextTick, provide, inject, toRef, toRefs,
-  getCurrentInstance } from 'vue'
+  getCurrentInstance, defineComponent, h } from 'vue'
 import type { Component, RenderFunction, ComponentInternalInstance } from 'vue'
 import { readPayload } from './payload'
 import { getResource } from './resources'
@@ -54,6 +54,48 @@ export function registerDefaultEditControls(tag: string, comp: Component): void 
   const spec = (comp as { __spEdit?: EditControlSpec }).__spEdit
   if (spec) defaultEditControlsByTag[tag] = spec
   associateComponentTag(tag, comp)
+}
+
+/**
+ * Wrap a plugin-provided (build-time) component so its mounted instances are
+ * tracked in the `mountedComponents` registry — the rect overlays, the edit
+ * panel and optimistic prop patching all key off that registry. Runtime SFCs
+ * get it for free from `compileSFC`'s injected setup wrapper; plugin
+ * components never pass through it, so `registerComponent` wraps them here.
+ *
+ * The tracked instance is the INNER one (the wrapper just forwards attrs and
+ * slots), so `readComponentProp` / `patchComponentProps` see the real declared
+ * props. Both the wrapper and the inner component object are associated with
+ * the tag, so `componentTagOf` resolves the instance whichever type it finds.
+ * Idempotent per component object (the wrapper is cached on it).
+ */
+export function trackPluginComponent(tag: string, comp: Component): Component {
+  const src = comp as Record<string, unknown> & { __spTrackedWrapper?: Component }
+  if (src.__spTrackedWrapper) return src.__spTrackedWrapper
+  const Tracked = defineComponent({
+    name: `SpTracked${tag}`,
+    setup(_props, { attrs, slots }) {
+      const self = getCurrentInstance()!
+      const rootEl = () =>
+        ((self.vnode?.el ?? self.subTree?.el) as Element | null | undefined) ?? null
+      onMounted(() => {
+        const inner = (self.subTree as { component?: ComponentInternalInstance } | null)?.component
+        const el = rootEl()
+        if (inner && el) mountedComponents.set(el, inner)
+      })
+      onUnmounted(() => {
+        const el = rootEl()
+        if (el) mountedComponents.delete(el)
+      })
+      return () => h(comp as never, attrs, slots)
+    },
+  })
+  src.__spTrackedWrapper = Tracked
+  const spec = src.__spEdit as EditControlSpec | undefined
+  if (spec) (Tracked as Record<string, unknown>).__spEdit = spec
+  associateComponentTag(tag, comp)
+  associateComponentTag(tag, Tracked)
+  return Tracked
 }
 
 // Reverse map from a compiled component *type object* back to the tag it was

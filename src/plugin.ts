@@ -3,7 +3,7 @@ import type { Component } from 'vue'
 import type { KeymapSetupFn } from './keymap/types'
 import type { AnimCommandHandler, ActionTypeHandler } from './animCommands'
 import { registerAnimCommand, registerAnimActionType } from './animCommands'
-import { registerDefaultEditControls } from './composables/customComponents'
+import { registerDefaultEditControls, trackPluginComponent } from './composables/customComponents'
 import { spApi } from './sp-api'
 
 export function injectStyle(css: string) {
@@ -45,8 +45,12 @@ export const registry = {
       injectStyle:         d.includes('style')           ? noop : injectStyle,
       addChunklet:         d.includes('chunklet')        ? noop : (def: ChunkDef) => spApi.chunkletDefs.push(def),
       registerComponent:   d.includes('component')        ? noop : (name: string, comp: Component) => {
-        this._customComponents[name] = comp
-        registerDefaultEditControls(name, comp)
+        // Track mounted instances (rect overlays / panel / optimistic patching
+        // key off the registry runtime SFCs get from compileSFC's wrapper) and
+        // pick up the component's `__spEdit` default controls.
+        const tracked = trackPluginComponent(name, comp)
+        this._customComponents[name] = tracked
+        registerDefaultEditControls(name, tracked)
       },
       addDomTransform:     d.includes('domTransform')    ? noop : (fn: Transformer) => this._domTransforms.push(fn),
       addSlideRefinement:  d.includes('slideRefinement') ? noop : (refinement: SlideRefinement) => this._slideRefinements.push(refinement),

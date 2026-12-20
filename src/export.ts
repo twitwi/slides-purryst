@@ -72,6 +72,11 @@ export async function exportStandalone(): Promise<void> {
   const componentsHtml = Array.from(document.querySelectorAll('script[data-sp-components]'))
     .map(el => el.outerHTML).join('\n')
 
+  // Plugin entries (`sp-plugins` carrier) — same reasoning: the boot
+  // resolves the names against the bundle's factory registry.
+  const pluginDeclsHtml = Array.from(document.querySelectorAll('script.sp-plugins'))
+    .map(el => el.outerHTML).join('\n')
+
   const initOpts: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(exportInitOptions)) {
     if (v !== undefined && v !== null) initOpts[k] = v
@@ -99,6 +104,7 @@ ${chunkletsHtml}
 ${configHtml}
 ${resourceScripts}
 ${componentsHtml}
+${pluginDeclsHtml}
 ${initScript}
 <script src="./slides-purryst.bundle.js"></script>
 <script>

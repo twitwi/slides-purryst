@@ -21,10 +21,11 @@
 )
 
 // The custom `editable` component (slide 1b) exposes `size`/`color` as edit
-// controls; register its call name so the preprocessor stamps an anchor for it
-// (drag/slide are built-in; any component that exposes `sp-edit` controls needs
-// registering here).
-#sp-config(source-functions: ("editable"))
+// controls; the source-functions marker tells the preprocessor to stamp an
+// anchor on its call sites (drag/slide are built-in; any component that
+// exposes `sp-edit` controls needs listing here — a trailing `// ...` is a
+// comment and ignored).
+//source-functions: editable
 
 // Runtime Vue SFC components: declare which `.vue` sources to compile in the
 // browser (no build step). See the "Runtime Vue Components" slide near the end.
@@ -1287,6 +1288,25 @@
   handle writes the new #component("code", [x|y|w|h|rotate]) back to the
   component's prop. The per-`.vue` #component("code", [\<sp-edit>]) block drives
   what the panel and the on-slide overlays expose.
+]
+
+#slide[
+  == TextBox — a built-in plugin component
+
+  `text-box` ships in the *default plugin pack* (unified plugins: a client Vue
+  component plus a typst-side tag registration). Its `box` prop is the familiar
+  #component("code", [x|y|w|h|rotate]) rect:
+
+  #c("text-box", box: "172|783|480|150|-12", text: "Drag me around", font-size: 44)
+
+  #c("text-box", box: "940|820|480|150|5", text: "Rotated", bg: "var(--sp-accent)", color: "#ffffff", font-size: 40)
+
+  In *authoring* mode: the same rect drag handles plus a panel (text, colors,
+  font size, radius) — and because the tag is listed in the plugin descriptor
+  (#component("code", [plugins/text-box.typ])), the edits write back to the
+  #component("code", [\#c("text-box", …)]) call above. The chunklet toolbar
+  (#component("kbd", [C])) also carries *TextBox* (html) and *TextBox (typst)*,
+  drag-placed with the `x,y,w,h` params.
 ]
 // The bibliography is rendered once and registered as a cache entry via
 // `#sp-bibliography` (the bib path is wrapped in `path()` so it resolves

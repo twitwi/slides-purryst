@@ -262,6 +262,10 @@ id="sp-init">` channel:
   globals, patch helpers, or install plugin hooks.
 - **`js-mounted`** — runs right after mount; `window.__sp__` / `spApi` and the
   DOM are live.
+- **`plugins`** — the deck's plugin list (typst-side; not part of the client
+  payload): strings (registry names, `#typst:*` / `#default` packs) or plugin
+  descriptor objects. Unset → `("#typst:registered", "#typst:default")`; see
+  §20.9.
 
 In Typst this is a helper call at the top of your deck (the preprocessor
 auto-appends `#sp-init-defs()`, which writes the payload element). `sp-init` is a
@@ -1303,6 +1307,11 @@ createSlidesPurryst({
 declarator path: both funnel into `app.component` global registration, so the
 tag can be used inside `#sp-content` just like any other component.
 
+Components of *default-pack* plugins need no declaration at all — they are
+registered at boot, and their typst-side tags are listed in their plugin
+descriptor (`typst/slides-purryst/plugins/<name>.typ`, §20.9); the built-in
+`text-box` (§20.10) is the reference example.
+
 ---
 
 # Part III — Presenting
@@ -1560,6 +1569,108 @@ createSlidesPurryst({
 ```
 
 This is sugar for a plugin with `order: 100`.
+
+### 20.9 Unified plugins: typst half + client half
+
+A plugin is one *name* with up to two halves:
+
+- **client half** (`src/plugins/<name>Plugin.ts`) — the `activate(api)` of
+  §20.1: components, keymaps, anim commands, chunklet defs, refinements, …
+- **typst half** (optional) — a descriptor object `(name:, tags:, client:)`:
+  component tags for the `component()` gate, and the client entries it
+  contributes when the plugin is active.
+
+**Selecting plugins** is the deck's `#sp-init(plugins: ...)` list. An entry is
+
+- a **string** — a registered plugin name (replaced by its `client` list), a
+  pack token — `#typst:registered` (everything registered
+  `add-to-default: true`), `#typst:default` (that, plus `#default`),
+  `#default` (the client default pack) — or a name the typst side does not
+  know, which **passes through to the client** (the client is the resolver of
+  last resort: it knows `#default` and its factory registry, and warns on
+  anything else); or
+- a **plugin descriptor object** — the plugin itself, typically built by a
+  constructor call with parameters (`fancy-plugin(red)`). The descriptor
+  self-registers when `#sp-init` runs — so its tags reach the gate before
+  slide bodies evaluate — and contributes its `client` list. Options live on
+  the *client* entries (`(name:, options:)`), so they reach the client
+  factory (the constructor) that way.
+
+Unset → `("#typst:registered", "#typst:default")`. An explicit object-form
+`plugins:` config still replaces everything (escape hatch).
+
+**Built-ins** live in `typst/slides-purryst/plugins/<name>.typ` and are seeded
+into the typst registry statically — order-free on every compile path (the
+bare/demo path never runs `main.typ`). **Third-party / deck-local plugins**
+self-register; the deck includes them before its slides:
+
+```typst
+// my-plugin.typ
+#import "slides-purryst/lib.typ": register-plugin
+#register-plugin((name: "my-plugin", tags: ("my-box",), client: ("my-widget",)),
+                 add-to-default: true)
+```
+
+```typst
+// the deck, top:
+#include "my-plugin.typ"
+```
+
+`add-to-default: true` puts the plugin in the `#typst:registered` /
+`#typst:default` packs (on by default); `false` makes it opt-in via its name
+in `plugins:`.
+
+**Resolution & carrier**: `#plugin-defs()` (auto-appended on the bare path;
+`main.typ` calls it itself; HTML target only) resolves the entry list — pack
+expansion, registry lookup, pass-through — dedupes by name (options merge
+shallowly, later wins), and emits one carrier
+(`<script type="text/html" class="sp-plugins">`: a JSON array of strings and
+`(name:, options:)` objects). At boot the client reads the carrier
+(`getPluginEntries`) and resolves: `#default` → `createPluginPack('default')`,
+names → `src/plugins/registry.ts` factories (options included), unknown →
+warn + skip. An unknown `#…` pack token **panics at compile time**.
+
+**Keeping the two lists in sync** (manual today): the typst descriptors
+(`plugins/<name>.typ`: name + tags + client entries) and the client factories
+(`src/plugins/registry.ts`) both key on plugin names.
+
+### 20.10 Built-in plugins (the default pack)
+
+`createPluginPack('default')` — expanded by the `#default` pack token (the
+`#typst:default` pack includes it), so it is active unless the deck's carrier
+list omits `#default` (drop defaults by listing explicit names) or an
+explicit object-form `plugins:` config replaces everything:
+
+| Plugin | What it gives you |
+|---|---|
+| `bib-filtering` | step-aware bibliography refinement (§20.7, §15) |
+| `bib-compactor` | bibliography compaction |
+| `math-token-class` | `class:foo` labels inside MathML become CSS classes (§20.7) |
+| `text-box` | the `<text-box>` component + chunklets (below) |
+
+**`text-box`** — a positioned, fully editable text box:
+
+```typst
+#c("text-box", box: "100|200|300|120", text: "Hello")
+```
+
+`box` is the familiar `x|y|w|h|rotate` design-px rect (same format as
+`sp-drag`'s `rbox`); optional props: `text`, `color`, `bg`, `fontSize`,
+`radius` (empty/absent = theme defaults). In authoring mode the box shows the
+rect drag handles, and the panel exposes `box`/`text`/`color`/`bg`/`fontSize`/
+`radius` as controls; edits write back to the `#c("text-box", …)` call in the
+`.typ` (the tag is in the plugin descriptor, §20.9) — or to the tag in an
+HTML deck. The parameterized path is the constructor:
+`#sp-init(plugins: (text-box(theme: "dark"),))` bakes options into the client
+entry.
+The edit-control descriptor rides on the component's `__spEdit` (the
+framework-side counterpart of a runtime SFC's `<sp-edit>` block), and the
+component is tracked for the rect overlays like any custom component.
+
+Two chunklets ship with it — **TextBox** (`html` kind: writes the tag into
+the slide HTML, for HTML decks) and **TextBox (typst)** (`typst` kind: writes
+the `#c(…)` call into the `.typ` slide body) — both drag-placed with
+`x,y,w,h` params.
 
 ## 21. Architecture
 

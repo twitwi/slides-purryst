@@ -26,13 +26,14 @@ import { processContentStyles } from './composables/styles'
 import { readComponentDeclarators, loadCustomComponents, setCurrentEditableTags, associateComponentTag } from './composables/customComponents'
 import { reconcileComponentProps } from './composables/componentEditOptimistic'
 import {
-  readPayload, getContentHtml, getChunkletFragments, getConfig, getInitEl, deepMerge,
+  readPayload, getContentHtml, getChunkletFragments, getPluginEntries, getConfig, getInitEl, deepMerge,
   extractContentHtml,
 } from './composables/payload'
 import { exportStandalone } from './export'
 import './style.css'
 import { addGlobalErrorMessage, clearGlobalErrorMessages } from './composables/globalErrorMessages'
 import { createPluginPack } from './plugins/plugins'
+import { pluginFactories } from './plugins/registry'
 
 const builtins: Record<string, Component> = {
   'sp-alternatives': SpAlternatives,
@@ -205,7 +206,40 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
   // Deck-wide CSS custom properties (`css-vars` config, see applyCssVars).
   applyCssVars(resolved['css-vars'] ?? resolved.cssVars)
 
-  const allPlugins: SlidesPlugin[] = [...(plugins ?? createPluginPack('default'))]
+  // Plugin sources: an explicit object-form `plugins` config replaces
+  // everything (escape hatch). Otherwise the typst carrier (`<script
+  // class="sp-plugins">`, resolved by `#plugin-defs()`) is authoritative:
+  // `#default` → the client default pack, names → factories (options reach
+  // the factory), unknown → warn + skip, deduped by name. No carrier at all
+  // (an HTML deck — typst never ran) → the default pack.
+  const carrier = getPluginEntries()
+  let allPlugins: SlidesPlugin[]
+  if (plugins) {
+    allPlugins = [...plugins]
+  } else if (carrier.length > 0) {
+    allPlugins = []
+    const seen = new Set<string>()
+    for (const entry of carrier) {
+      if (seen.has(entry.name)) continue
+      seen.add(entry.name)
+      if (entry.name === '#default') {
+        for (const p of createPluginPack('default')) {
+          if (seen.has(p.name)) continue
+          seen.add(p.name)
+          allPlugins.push(p)
+        }
+        continue
+      }
+      const factory = pluginFactories[entry.name]
+      if (!factory) {
+        console.warn(`sp-plugins: unknown plugin "${entry.name}", skipping`)
+        continue
+      }
+      allPlugins.push(factory(entry.options))
+    }
+  } else {
+    allPlugins = createPluginPack('default')
+  }
   if (activate) {
     let activateFn = activate as any
     if (typeof activate === 'string') {
@@ -263,10 +297,13 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
     parseRawInto(contentRoot, raw)
   }
 
-  const chunkletDefs = getChunkletFragments().flatMap(t => parseChunkletsFromText(t))
-  if (chunkletDefs.length) {
-    spApi.chunkletDefs = mergeChunkletDefs(chunkletDefs)
-  }
+  const pageChunkletDefs = getChunkletFragments().flatMap(t => parseChunkletsFromText(t))
+  // Plugin-provided defs (pushed into `spApi.chunkletDefs` during plugin
+  // registration above) come first, so page/authored defs win duplicates
+  // (mergeChunkletDefs: later wins + warn). Without carrying the existing
+  // defs over, a deck with its own chunklets would silently drop every
+  // plugin chunklet.
+  spApi.chunkletDefs = mergeChunkletDefs([...spApi.chunkletDefs, ...pageChunkletDefs])
 
   // Seed resource entries (`<script type="text/html" data-sp-resource="...">`,
   // emitted by the typst `#resource-defs()` post-processing and by hand-authored

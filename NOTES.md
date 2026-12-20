@@ -1,6 +1,9 @@
 
 ## NEXT1
 
+- [ ] fix/smooth edits: multiple text boxes conflicts edit (edits the first or something)
+- [ ] fix/smooth edits: saving the text content works right away but it seems the edits coming back from the server erases any temporary edits that happened in the meantime (I type abc then enter then defghijkl then the part of the additions get erased while I type)
+
 - [ ] review demo that has too many draggable tests that ended committed?
 - [ ] check theme size (top level seem too big compared to bullets and second level bullets somewhat are too small
 - [ ] better sp-anim-shown tagging to avoid squared opacity triggers
@@ -150,6 +153,16 @@
 - [ ] `class:foo` token addressing inside SVG math, via the cetz sentinel + `inject-cetz-classes` pattern (fill-encoded class ids) — today the SVG path loses `math-token-class`
 - [ ] size/perf check on a real math-heavy deck (`tmp--slides3`), incl. the print/export path
 - [ ] maybe a `#sp-init(config: (math: "svg"))` that auto-injects the show rule at preprocess time (like `source-functions`); deliberately typst-side only for now
+
+## TODO plugins (phase 2, after the unified plugin system)
+
+- [x] third-party / deck-local plugins — the `#include` + `register-plugin` convention (AUTHORING §20.9): the plugin file self-registers a descriptor (`name`/`tags`/`client`) and the deck includes it before its slides (Typst has no dynamic `#import`, so include *is* the convention). Descriptor objects inside `#sp-init(plugins:)` self-register at the config point, so their tags reach the gate before slide bodies.
+- [x] per-builtin opt-out — the carrier list is authoritative: omit `#default`, or list explicit names, to drop defaults; the object-form `plugins:` config still replaces everything.
+- [x] plugin options — client entries carry `(name:, options:)`; a descriptor constructor (e.g. `text-box(theme:)`) bakes them in and the client factory receives them; resolve dedupes by name with options merging later-wins.
+- [ ] reconcile the two manual name lists (`typst/slides-purryst/plugins/<name>.typ` descriptors and `src/plugins/registry.ts`) — a build-time check that a default plugin's tag + client entry appear in its descriptor and its factory in the client map.
+- [ ] multi-instance anchor precision: `findComponentCallInRegion` returns the *first* `#c("tag", …)` in a slide region, so two `text-box` (or `message-box`) instances in one slide both write back to the first. Cleanest fix: add `c`/`component` to the preprocessor's injected-source-function set so each component call gets its own `#source(…)` anchor (unique offset) and `locateCall` lands on the exact instance — but that shifts anchor semantics for existing declared components (slide-anchored → call-anchored), so it needs its own test pass.
+- [ ] the `main.typ` wrapper path (`slides-purryst-presentation`) currently fails to compile on this typst build — `#html.elem("sp-before")[]` inside the raw-text `sp-content` `<script>` trips "HTML raw text element cannot have non-text children" (pre-existing, unrelated to plugins; the bare/demo path does not use `main.typ`). The `#plugin-defs()` hook is wired there and will light up once that is fixed.
+- [ ] `registerComponent` tracking wrapper (`trackPluginComponent`) covers plugin components; the `components:` option path in `createSlidesPurryst` registers via `app.component` directly and is *not* wrapped — audit whether those need mounted-instance tracking too (rect overlays / panel).
 
 ## TOREVIEW
 

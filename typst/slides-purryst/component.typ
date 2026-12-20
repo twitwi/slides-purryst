@@ -1,6 +1,7 @@
 #import "utils.typ": path-to-text
 #import "edit.typ": json-values
 #import "source.typ": source-site
+#import "plugins/registry.typ": plugin-known-tag
 
 // Custom Vue SFC components for Typst authoring.
 //
@@ -63,13 +64,18 @@
   ]
 }
 
-// True when `tag` was declared via `#sp-components(...)`, i.e. it denotes a
-// runtime-loaded custom-Vue-component element. Such tags are always rendered
-// with a `data-sp-edit-site` anchor so the live edit server can re-locate them
-// even when they carry no `sp-edit:` descriptor (the per-`.vue` default spec is
-// merged client-side).
-#let is-component-tag(tag) = context {
-  component-state.get().any(d => d.at("tag") == tag)
+// True when `tag` denotes a client-provided component: declared via
+// `#sp-components(...)` (runtime-loaded `.vue` source) *or* provided by a
+// registered plugin descriptor (`plugins/registry.typ` — the built-ins are
+// seeded statically, so this is order-free on every compile path). Such tags
+// are always rendered with a `data-sp-edit-site` anchor so the live edit
+// server can re-locate them even when they carry no `sp-edit:` descriptor
+// (the per-tag default spec is merged client-side).
+// NOTE: plain function (not `context`) — it is only called from inside
+// `component()`'s context block, and a `context` body would return content
+// instead of a boolean there.
+#let is-component-tag(tag) = {
+  component-state.get().any(d => d.at("tag") == tag) or plugin-known-tag(tag)
 }
 
 #let pending-anno = state("slides-purryst-pending-anno", none)
@@ -127,14 +133,16 @@
     // Every registered custom-component tag gets a source anchor so the panel
     // can re-locate it (merging the `.vue` default spec, if any, client-side).
     // Non-registered tags only get the anchor when they carry an `sp-edit`.
-    let is-comp = component-state.get().any(d => d.at("tag") == name)
+    let is-comp = is-component-tag(name)
     if (editable != none or is-comp) {
       out.insert("data-sp-edit-site", json-values(source-site()))
     }
     let joined-body = maybe-body.pos().join("")
     html.elem(name, attrs: out, joined-body)
   } else {
-    if body != none { body }
+    // Paged/PDF target: the custom element has no meaning on paper — render
+    // just the body content, like the HTML branch does inside the element.
+    maybe-body.pos().join("")
   }
   pending-anno.update(none)
 }
