@@ -7,7 +7,7 @@ pipeline splits into a **server-side compile stage** (Typst only) and a
 
 ```
 .typ ──► preprocess (source annot, chunklets) ──► typst compile --format html
-        ──► formatHtml (indent/protect) ──► injectCetzClasses ──► wrapPage
+        ──► formatHtml (indent/protect) ──► injectCetzClasses ──► mathSvgAlign ──► wrapPage
         ──► serve .html (watchers → SSE)
                                                       ▲
 browser: sp-content text ──► resolveTopIncludes ──► fix void/editable/emoji
@@ -70,15 +70,27 @@ on `.typ` changes; a `watch` loop on the tmp output detects each write.
 ### 1c. Post-processing (`cook`)
 
 1. **`formatHtml`** (`lib/format-html.mjs`, mirrored in `,,dev.mjs`) — the
-   reformatter: protects `<pre>` blocks and `<span class="cb-line">` code lines
-   verbatim (whitespace-significant placeholders), then splits on `<`, indents
+   reformatter: protects `<pre>` blocks, `<svg>…</svg>` subtrees (cetz/lilaq
+   drawings, and the math frames of `#sp-math` — whose `<text>` whitespace is
+   significant and whose glyphs must not be spread over indented lines) and
+   `<span class="cb-line">` code lines verbatim (whitespace-significant
+   placeholders), then splits on `<`, indents
    by depth — block tags indent, inline tags
    (`span/code/em/strong/a/abbr/sub/sup/mark/del/ins/small`) and void tags
-   don't, blank line before each `<sp-slide>`. Placeholders restored at the end.
+   don't, blank line before each `<sp-slide>`. Placeholders restored at the end
+   (SVG first: a protected subtree may still hold a `<pre>`/`cb-line`
+   placeholder).
 2. **`injectCetzClasses`** (`lib/inject-cetz-classes.mjs`) — cetz marker
    system: SVG `<path>` sentinels whose `fill` encodes class ids are removed,
    classes injected into the real paths; the class-map script is dropped.
-3. **Packaging** — either `wrapPage()` (sp-dev: wraps into `html/head/body` +
+3. **`mathSvgAlign`** (`lib/math-svg.mjs`) — baseline/width compensation for the
+   `#sp-math` SVG math: typst embeds a fully transparent italic marker glyph in
+   every inline equation (the SVG export carries no baseline info); this step
+   reads its `<use>` transform, injects the exact `vertical-align` on the
+   `.sp-math-inline` wrapper, crops the viewBox/width back to the unmarked
+   geometry and strips the marker (and its now-unreferenced `<symbol>`). Formulas
+   without a marker (hand-written markup, display math) are untouched.
+4. **Packaging** — either `wrapPage()` (sp-dev: wraps into `html/head/body` +
    `<script type="text/html" id="sp-content">` + `#sp-presentation` div +
    chunklets script + bundle script) or the page is emitted natively by
    `typst/slides-purryst/main.typ` (CLI path).
@@ -227,7 +239,7 @@ drag gesture is live, then flushed on exit.
 |---|---|
 | Preprocess | `lib/preprocess-typst.mjs`, `lib/typst-source-edit.mjs`, `typst/slides-purryst/source.typ` |
 | Compile | `lib/typst-dev.mjs` (cook, wrapPage, extractBody) |
-| Post-process | `lib/format-html.mjs`, `,,dev.mjs`, `lib/inject-cetz-classes.mjs` |
+| Post-process | `lib/format-html.mjs`, `,,dev.mjs`, `lib/inject-cetz-classes.mjs`, `lib/math-svg.mjs` |
 | Serve / reload | `bin/cli.mjs`, `bin/sp-dev.mjs`, `lib/sse.mjs`, `vite.config.ts` |
 | Browser boot | `src/core.ts`, `src/composables/resolveIncludes.ts`, `resources.ts`, `useSlides.ts`, `useChunklets.ts`, `plugin.ts` |
 | Per-slide | `src/composables/useSteps.ts`, `src/components/SpSlide.vue`, `SpStepManager.vue`, `SpAnim.vue`, `SpStep.vue`, `SpAlternatives.vue` |

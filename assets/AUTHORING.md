@@ -38,17 +38,18 @@ Every feature in this guide is shown for both paths, side by side.
   - [10. Table of contents](#10-table-of-contents)
   - [11. Showing slide source](#11-showing-slide-source)
   - [12. Styling](#12-styling)
-  - [13. Chunklets (reusable snippets)](#13-chunklets-reusable-snippets)
-  - [14. Bibliographies & resources](#14-bibliographies--resources)
-  - [15. Vue components in slides](#15-vue-components-in-slides)
+  - [13. Math: MathML and SVG](#13-math-mathml-and-svg)
+  - [14. Chunklets (reusable snippets)](#14-chunklets-reusable-snippets)
+  - [15. Bibliographies & resources](#15-bibliographies--resources)
+  - [16. Vue components in slides](#16-vue-components-in-slides)
 - [Part III — Presenting](#part-iii--presenting)
-  - [16. Navigation](#16-navigation)
-  - [17. Presenter mode](#17-presenter-mode)
-  - [18. Runtime config & the `spApi` reference](#18-runtime-config--the-spapi-reference)
+  - [17. Navigation](#17-navigation)
+  - [18. Presenter mode](#18-presenter-mode)
+  - [19. Runtime config & the `spApi` reference](#19-runtime-config--the-spapi-reference)
 - [Part IV — Extending & contributing](#part-iv--extending--contributing)
-  - [19. Plugins](#19-plugins)
-  - [20. Architecture](#20-architecture)
-  - [21. Development & releasing](#21-development--releasing)
+  - [20. Plugins](#20-plugins)
+  - [21. Architecture](#21-architecture)
+  - [22. Development & releasing](#22-development--releasing)
 
 ---
 
@@ -190,7 +191,7 @@ createSlidesPurryst({
   theme: 'simple',         // <html> class theme-* (see themes registry)
   cssVars: { scale: 0.7 }, // Custom props on <html>: `x` → `--sp-x` (see §3.4)
   seed: 12345678,          // Favicon seed
-  plugins: [],             // See §19
+  plugins: [],             // See §20
   activate: (api) => {},   // Inline plugin
 })
 ```
@@ -506,7 +507,7 @@ mode is coordinated by the per-slide `SpStepManager` across all animations on
 the slide.
 
 Stepping backward **rebuilds** the animation from its baseline: every action's
-`init()` (its reset, see §19.5) runs again, then `apply()` is re-run for every
+`init()` (its reset, see §20.5) runs again, then `apply()` is re-run for every
 step up to the target. The state is therefore always the plain "script"
 result of steps `1..target`, regardless of how that step was reached; pending
 `setTimeout` delays scheduled by a step you left are cancelled so they can't
@@ -558,7 +559,7 @@ Default `+0`. **`no-jump`**: don't advance the step counter.
 #anim(".foo | 500ms .bar ^ -.baz | @add(highlight, .qux)", at: "+0")
 ```
 
-See §19 for how to register your own `@command`s and action types.
+See §20 for how to register your own `@command`s and action types.
 
 ## 7. Alternatives
 
@@ -612,7 +613,7 @@ Images with caching; SVGs are inlined as data URIs, non-SVG as blobs. Props:
 ### Caching
 
 `<sp-include src="...">` resolves from a resource cache. Under Typst,
-resource entries (see §14) seed that cache so includes resolve with **no
+resource entries (see §15) seed that cache so includes resolve with **no
 network fetch** in every mode (dev, export, `file://`).
 
 ## 9. Draggable elements
@@ -989,7 +990,96 @@ all of them. Caveat: `!important` reverses layer order, so a framework
 `!important` rule (e.g. a theme color override) still wins, by design.
 
 
-## 13. Chunklets (reusable snippets)
+## 13. Math: MathML and SVG
+
+Typst typesets `$…$` at compile time, and the HTML export emits **MathML**
+(`<math>`) for the browser to lay out. That is the default and the right one for
+most decks: compact markup, selectable text, and `class:` tokens that stay
+addressable from CSS (§20.7).
+
+### Math as SVG (opt-in)
+
+`#sp-math` re-routes equations through `html.frame`, so Typst renders each one
+into an **inline `<svg>`** — the same typesetting as the PDF, independent of the
+browser's MathML engine and of its font coverage (unusual math glyphs, script
+alphabets, …). It is a show-rule factory, so the opt-in is scoped:
+
+```typst
+#import "slides-purryst/lib.typ": *
+
+#show: sp-math                    // deck-wide: block + inline → SVG
+#show: sp-math(inline: false)     // deck-wide: display math only
+#show: sp-math(on: false)         // no-op (a base config you can override)
+
+#slide[
+  #show: sp-math                  // per slide
+  …
+]
+
+#sp-math[… content …]              // per block of content
+#sp-math-svg[$e^(i pi) + 1 = 0$]   // per call, with or without a rule
+```
+
+`block` / `inline` follow Typst's own equation semantics: `$ x $` (spaces inside
+the delimiters) is a *block* equation, `$x$` is inline. The knobs are `on` (the
+switch), `block` and `inline` (both default to `on`), and `bounds` (default
+`true`, which makes the viewbox match the equation's layout bounds rather than
+its ink, so a tall delimiter does not change the box from one formula to the
+next).
+
+The paged/PDF target is untouched — every branch is guarded by
+`target() == "html"` — so the same deck still typesets math natively for print
+and for `typst compile` without `--format html`.
+
+There is **no per-call opt-out**: Typst applies show rules inside-out and hands
+each rule's *output* to the enclosing rules, so an equation claimed by a
+deck-wide `#show: sp-math` cannot be reverted to MathML at the call site (an
+identity rule does not shield it, and the only shielding wrapper, `html.frame`,
+would give SVG). Scope the rule instead — per slide, per block — or leave it off
+and opt in per call with `#sp-math-svg`.
+
+### What the SVG path gives up
+
+- **`class:` tokens.** `text("class:foo")` becomes glyph outlines, so the
+  `math-token-class` refinement (§20.7) — and per-token highlighting or
+  stepping — only works on the MathML path.
+- **Selection.** Formulas are outlines: not selectable, not searchable, not
+  copy-pasteable.
+- **Weight.** Each frame repeats its glyph outlines (~KB per formula) and its
+  own `<defs>`, where MathML is a few hundred bytes. On a math-heavy deck that
+  shows in the page size — and the live-reload loop refetches the whole page.
+- **Nested content.** A hyperlink or an `html.elem`-based component inside a
+  formula is lost.
+
+What it gains: rendering identical to the PDF, no dependence on the browser's
+MathML quality, and full glyph coverage.
+
+Baseline alignment is exact, not guessed. The exported SVG carries no baseline
+information, so `#sp-math` appends a fully transparent *italic* marker glyph to
+every inline equation — italic, because a marker whose font metrics differ from
+the equation's own letters would grow the frame box (and the line) — and
+`lib/math-svg.mjs` reads it at compile time to inject the exact
+`vertical-align` per formula, cropping back the width the marker takes.
+Fractions, subscripts, descenders and integrals sit on the line exactly as in
+the PDF. The CSS `--sp-math-inline-align` (default `baseline`) is only the
+fallback for hand-written markup or formulas the step could not measure; tune it
+per deck or per slide (`#style("& { --sp-math-inline-align: middle; }")`) if you
+ever need to.
+
+### Styling
+
+The wrappers (`.sp-math-inline`, `.sp-math-block`) and their defaults ship with
+the bundle (`src/style/math.css`, `sp-base` layer): display math is centered,
+inline formulas flow with the text, and Typst's black glyph fills are remapped
+to `currentColor` — so SVG math follows the theme (and dark mode) like any other
+text, while explicitly colored tokens (`text(fill: …)`) keep their color.
+Override anything from a global or a slide-scoped style (§12).
+
+**HTML:** the frames are plain `<span class="sp-math-inline"><svg …>` /
+`<div class="sp-math-block"><svg …>`, so hand-written markup can reuse them.
+
+
+## 14. Chunklets (reusable snippets)
 
 Chunklets are reusable content blocks you can drop onto slides from a toolbar.
 Definitions live in a `<script type="text/html" class="sp-chunklets">` fragment
@@ -1031,7 +1121,7 @@ a placeholder on the slide and POSTs the substituted snippet (plus the slide's
 `data-source-line`) to `/__sp_edit`, inserting it into the matching
 `#slide(...)[...]` block in the source.
 
-## 14. Bibliographies & resources
+## 15. Bibliographies & resources
 
 ### Resource entries
 
@@ -1117,7 +1207,7 @@ links with `class="sp-bib-cite"`:
 same. Entries must be `<li id="…">` and citations must point to them with
 `href="#id"`.
 
-## 15. Vue components in slides
+## 16. Vue components in slides
 
 Any Vue component registered via the `components` option can be used inside
 `#sp-content`:
@@ -1140,7 +1230,7 @@ Templates inside slides can access `$sp` (same object as `window.__sp__`) for
 reactive navigation state, e.g. `{{ $sp.currentIndex }}`. `spApi` is also
 available via Vue `provide('sp-api')`.
 
-### 15.1 Runtime `.vue` components (no build step)
+### 16.1 Runtime `.vue` components (no build step)
 
 Besides the build-time `components` option above, you can declare **plain-JS
 Vue SFCs that are compiled in the browser at runtime** — no bundler, no build
@@ -1195,7 +1285,7 @@ Inside `<script setup>` the Composition API is pre-injected, so
 imports are allowed; other modules cannot be loaded at runtime). `defineProps`,
 `defineEmits`, `defineModel` and `defineExpose` are supported.
 
-### 15.2 Components from plugins
+### 16.2 Components from plugins
 
 Plugins register components through the `PluginAPI`, and they are created
 *after* the app is booted (no declarator needed). Because global registration
@@ -1217,7 +1307,7 @@ tag can be used inside `#sp-content` just like any other component.
 
 # Part III — Presenting
 
-## 16. Navigation
+## 17. Navigation
 
 **Keyboard** (default bindings):
 
@@ -1268,13 +1358,13 @@ shared with the main view). `?print` shows one page per slide (at its last
 step); `?print?steps` shows a page per step. The helper dialog and the goto
 prompt are excluded from the actual print output.
 
-## 17. Presenter mode
+## 18. Presenter mode
 
 Open with `p` or `?presenter`. Shows the current slide, a preview of the
 next slide (at its final step), speaker notes, and a timer with CSV export.
 State syncs between windows via `BroadcastChannel`.
 
-## 18. Runtime config & the `spApi` reference
+## 19. Runtime config & the `spApi` reference
 
 Runtime config is stored in `localStorage` under `sp-config`:
 
@@ -1323,9 +1413,9 @@ blackout / dev-pane / chunk-bar toggles are available as functions inside
 
 # Part IV — Extending & contributing
 
-## 19. Plugins
+## 20. Plugins
 
-### 19.1 Structure
+### 20.1 Structure
 
 ```ts
 import { definePlugin } from 'slides-purryst'
@@ -1341,20 +1431,20 @@ export default definePlugin({
 })
 ```
 
-### 19.2 PluginAPI
+### 20.2 PluginAPI
 
 | Method | Purpose |
 |---|---|
-| `api.spApi` | Reactive presentation state (§18) |
+| `api.spApi` | Reactive presentation state (§19) |
 | `api.addKeymapSetup(fn)` | Register keybindings (below) |
 | `api.addAnimCommand(name, handler)` | Register custom `@command` for `<sp-anim>` specs |
 | `api.addAnimActionType(type, handler)` | Register a custom action type handler |
 | `api.injectStyle(css)` | Inject global CSS |
-| `api.addChunklet(def)` | Register a chunklet definition (§13) |
+| `api.addChunklet(def)` | Register a chunklet definition (§14) |
 | `api.addDomTransform(fn)` | Register a DOM transform applied after step processing |
 | `api.addSlideRefinement(refinement)` | Register a runtime slide refinement (below) |
 
-### 19.3 Keybindings
+### 20.3 Keybindings
 
 `addKeymapSetup(fn)` registers a function that **mutates** the keymap object:
 
@@ -1373,7 +1463,7 @@ live key context (`dragging`, `overview`, `presenter`, `blackout`, `devPane`,
 `goPrompt`, `authoring`). Setups run in registration order after the default keymap, so a
 plugin can add keys or override existing ones (e.g. replace `ArrowLeft`).
 
-### 19.4 Anim commands
+### 20.4 Anim commands
 
 Add a new `@fade` anim command (that produces an already existing `addClass` action type).
 
@@ -1385,7 +1475,7 @@ api.addAnimCommand('fade', {
 })
 ```
 
-### 19.5 Action types
+### 20.5 Action types
 
 ```ts
 api.addAnimActionType('myClass', {
@@ -1411,7 +1501,7 @@ the same class starts from "class absent"). `reverse` is kept in the API for
 programmatic/unplugin use but the runtime backward path rebuilds from `init`
 instead of calling it.
 
-### 19.6 DOM transforms
+### 20.6 DOM transforms
 
 ```ts
 api.addDomTransform((root: Element) => {
@@ -1424,7 +1514,7 @@ api.addDomTransform((root: Element) => {
 Transforms run after `processSlideHtml` converts step/animation markup to data
 attributes, just before the slide HTML is compiled into a Vue component.
 
-### 19.7 Slide refinements
+### 20.7 Slide refinements
 
 While `addDomTransform` prepares a slide *once* at compile time, a **slide
 refinement** runs at runtime against the rendered slide and is re-applied
@@ -1445,7 +1535,7 @@ api.addSlideRefinement({
 The driver (`useSlideRefine`) re-runs every registered refinement against every
 rendered `.sp-slide` (main view, presenter, and `?print=slides` / `?print=steps`)
 after slide, step, or content changes. Refinements must be **idempotent** — they
-can be applied many times. The step-aware bibliography filter (§14) is the
+can be applied many times. The step-aware bibliography filter (§15) is the
 built-in refinement (`bib`), registered through this same API.
 
 **Built-in: `math-token-class`.** The default plugin pack also ships a
@@ -1456,7 +1546,10 @@ formula becomes `<mtext>class:start-accent</mtext>`. The refinement strips the
 token inside a formula is addressable from CSS — e.g.
 `.start-accent ~ *:not(.end-accent ~ *) { color: var(--sp-accent) }`.
 
-### 19.8 Inline `activate`
+MathML only: under `#show: sp-math` (§13) the formula is an SVG of glyph
+outlines, so its tokens carry no class and cannot be addressed or stepped.
+
+### 20.8 Inline `activate`
 
 ```ts
 createSlidesPurryst({
@@ -1468,9 +1561,9 @@ createSlidesPurryst({
 
 This is sugar for a plugin with `order: 100`.
 
-## 20. Architecture
+## 21. Architecture
 
-### 20.1 Project structure
+### 21.1 Project structure
 
 ```
 bin/
@@ -1535,7 +1628,7 @@ src/
     svg.ts               # SVG transformers (viewBox, xlink, IDs, style→attribute)
 ```
 
-### 20.2 The boot pipeline
+### 21.2 The boot pipeline
 
 When `createSlidesPurryst()` boots:
 
@@ -1558,7 +1651,7 @@ When `createSlidesPurryst()` boots:
 8. Mount `SpPresentation` with props (slides, transitions, components).
 9. Run `#sp-init`'s `js-mounted` (`window.__sp__` is live).
 
-### 20.3 Key architecture
+### 21.3 Key architecture
 
 **Step reactivity** — `SpPresentation` provides `stepIndex` (a `Ref<number>`)
 via `provide('stepIndex')`. All step-reactive components inject it.
@@ -1582,7 +1675,7 @@ next at step 0). On slide change, the transition class (e.g. `fade`) triggers
 CSS transitions on the swapped slides; direction is tracked as `sp-dir-forward`
 / `sp-dir-backward`.
 
-### 20.4 Conventions
+### 21.4 Conventions
 
 - Components are single-file Vue 3 `<script setup lang="ts">`.
 - State shared across components uses provide/inject (not a global store).
@@ -1592,7 +1685,7 @@ CSS transitions on the swapped slides; direction is tracked as `sp-dir-forward`
 - Step processing is compile-time (in `processSlideHtml`), not runtime — all
   `data-*` attributes are set before mounting.
 
-## 21. Development & releasing
+## 22. Development & releasing
 
 ```bash
 pnpm install           # Install deps

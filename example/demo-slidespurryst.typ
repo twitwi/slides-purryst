@@ -1085,6 +1085,32 @@
 ]
 
 #slide[
+  == Math as SVG (opt-in)
+
+  `#show: sp-math` re-typesets equations with Typst's own engine into inline
+  SVG — the same rendering as the PDF, no browser MathML involved.
+
+  Before the rule, MathML: $e^(i pi) + 1 = 0$
+
+  #show: sp-math
+
+  After it, SVG — inline $a^2 + b^2 = c^2$, and display math:
+
+  $ sum_(k=0)^n k = (n(n+1)) / 2 $
+
+  $ mat(1, 2; 3, 4) vec(5, 6) = vec(17, 39) $
+
+  Inline $frac(a, b)$, descenders $y + g$, integrals $integral_0^1$: all sit on
+  the line, fractions and subscripts included.
+
+  #pause
+  `#sp-math-svg[…]` forces SVG per call (frames shield their content, so this
+  does not double-frame under a rule): #sp-math-svg[$integral_0^1 x^2 dif x = 1/3$]
+
+  #style(".sp-math-block { margin: 0.25em auto; }")
+]
+
+#slide[
   == Native Vector Graphics with CeTZ
 
   CeTZ diagrams compile to inline SVG — no external editors needed.

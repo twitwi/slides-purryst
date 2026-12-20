@@ -1,0 +1,48 @@
+/* Math as SVG — the typst `#sp-math` opt-in (see typst/slides-purryst/math.typ).
+   `html.frame` typesets each equation into an inline `<svg>` whose width/height
+   are expressed in `em`, so formulas scale with the slide font-size and
+   `--sp-scale` exactly like surrounding text.
+
+   Typst bakes glyph colors into the SVG as `fill` presentation attributes
+   (`#000000` by default, real colors preserved for `text(fill: …)`), so black
+   glyphs are remapped to `currentColor` here: it resolves through
+   `body { color: var(--sp-text) }` and therefore follows the theme and dark
+   mode. Only the exact black fill is remapped — colored tokens keep their own.
+
+   Inline alignment is exact for `#sp-math` formulas: `lib/math-svg.mjs` reads
+   the transparent baseline marker typst embeds and injects a per-formula
+   `vertical-align` inline. The CSS value below is only the fallback for
+   hand-written markup or formulas the step could not measure; tune it per deck
+   or per slide with `--sp-math-inline-align` (`middle`, `baseline`,
+   `-0.25em`, …). */
+
+.sp-math-inline {
+  display: inline-block;
+  vertical-align: var(--sp-math-inline-align, baseline);
+}
+
+.sp-math-block {
+  margin: 0.5em auto;
+  text-align: center;
+}
+
+/* Typst sets `display: block` *inline* on the svg, which a stylesheet cannot
+   override, so a display formula is centered with auto margins instead of
+   `text-align` (which only centers inline-level boxes). `overflow: visible`
+   keeps accents/delimiters that stick out of the viewbox visible; typst sets it
+   inline too, the rule is for hand-written markup. */
+.sp-math-block > svg {
+  margin-inline: auto;
+}
+
+.sp-math-inline > svg,
+.sp-math-block > svg {
+  overflow: visible;
+}
+
+/* A CSS rule beats a presentation attribute, so this is what makes SVG math
+   follow the theme text color. */
+.sp-math-inline > svg use[fill="#000000"],
+.sp-math-block > svg use[fill="#000000"] {
+  fill: currentColor;
+}

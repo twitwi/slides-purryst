@@ -10,6 +10,7 @@
 #import "style.typ": style
 #import "component.typ": component
 #import "codeblock.typ": codeblock
+#import "math.typ": sp-math, sp-math-svg
 #import "source.typ": source
 #import "slide-source.typ": slide-source
 #import "chunklet.typ": chunklet, chunklet-defs

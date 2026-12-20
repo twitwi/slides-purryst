@@ -333,7 +333,7 @@ bash scripts/release.sh --no-latest v0.1.0  # backport fix to existing tag
 
 See [assets/AUTHORING.md](assets/AUTHORING.md) for the full authoring reference: step system,
 animation spec syntax, all `sp-*` components, navigation, presenter mode,
-chunklets, plugins, and architecture.
+chunklets, math (MathML, or opt-in SVG), plugins, and architecture.
 
 [AGENTS.md](AGENTS.md) holds the working rules for AI agents and contributors.
 [docs/pipeline.md](docs/pipeline.md) describes the internal server-side and browser pipeline end-to-end.

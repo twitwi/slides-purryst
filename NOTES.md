@@ -142,6 +142,15 @@
 - [ ] ponder wether hacking a more compact than #anim('......') would be of any use (probably not)
 - [ ] same for #slide[...] #slide[...] vs ... SOMESEP --- or maybe ... #slide ...
 
+## TODO math-as-svg (phase 2, after the #sp-math opt-in)
+
+- [ ] post-process step in cook (`lib/math-svg.mjs`): hoist/dedupe the per-frame `<defs><symbol>` glyph outlines into a single hidden sprite (ids are content hashes, so they are already document-global) — math-heavy decks pay ~KB per formula, and live reload refetches the whole page
+- [ ] same step: drop typst's inline `display:block` on the svg, add `role="img"` (+ an optional author-provided label for a11y)
+- [x] measured inline baseline — done, single frame (no second pass): typst appends a fully transparent *italic* marker to inline equations (italic = same font metrics, so the box stays neutral; juxtaposed with no spaces, so no inter-atom gap), and `lib/math-svg.mjs` reads its `<use>` transform to inject the exact `vertical-align` and crop the viewBox/width back. `--sp-math-inline-align` is now only the fallback. Residual: marker detection keys on the alpha-0 fill (last match wins); worth a guard if a deck ever fills its own math transparently.
+- [ ] `class:foo` token addressing inside SVG math, via the cetz sentinel + `inject-cetz-classes` pattern (fill-encoded class ids) — today the SVG path loses `math-token-class`
+- [ ] size/perf check on a real math-heavy deck (`tmp--slides3`), incl. the print/export path
+- [ ] maybe a `#sp-init(config: (math: "svg"))` that auto-injects the show rule at preprocess time (like `source-functions`); deliberately typst-side only for now
+
 ## TOREVIEW
 
 - [ ] export from CLI? still using the ?print route

@@ -26,5 +26,6 @@
 @import './style/dev-pane.css' layer(sp-base);
 
 @import './style/typography.css' layer(sp-base);
+@import './style/math.css' layer(sp-base);
 @import './style/themes.css' layer(sp-base);
 /*@import './style/theme-conference.css';*/
