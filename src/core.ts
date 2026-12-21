@@ -24,7 +24,6 @@ import { resolveTopIncludes } from './composables/resolveIncludes'
 import { parseChunkletsFromText, mergeChunkletDefs } from './composables/useChunklets'
 import { processContentStyles } from './composables/styles'
 import { readComponentDeclarators, loadCustomComponents, setCurrentEditableTags, associateComponentTag } from './composables/customComponents'
-import { reconcileComponentProps } from './composables/componentEditOptimistic'
 import {
   readPayload, getContentHtml, getChunkletFragments, getPluginEntries, getConfig, getInitEl, deepMerge,
   extractContentHtml,
@@ -488,14 +487,10 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
             d.innerHTML = wrapEmojisInSvg(annotateEditableWithIndex(fixVoidElementsHtml(resolvedHtml), editableTags))
             applyGlobalStyles(processContentStyles(d))
             vm.updateSlides?.(d.innerHTML)
-            // The new DOM now reflects the write: show "saved".
+            // The new DOM now reflects the write: show "saved". Optimistic prop
+            // writes are topped back up at the tail of `updateSlides` itself,
+            // so the deferred-flush path reconciles too.
             await nextTick()
-            // Freshly remounted custom components must be topped back up with any
-            // committed-but-not-yet-confirmed optimistic prop writes (the write
-            // baked into source may not have reached this render yet).
-            reconcileComponentProps(document.body)
-            await nextTick()
-            reconcileComponentProps(document.body)
             dragSaveSettled()
           })().catch(() => {})
         }

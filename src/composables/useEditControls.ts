@@ -404,7 +404,9 @@ export async function commitEditableElement(
   const prevProp = (inst?.props as Record<string, unknown> | undefined)?.[control.key]
   const wasPatched = patchComponentProps(el, control.key, value)
   if (wasPatched && s.editableIndex != null) {
-    notePendingComponentProp(s.editableIndex, control.key, value)
+    // `el` is the node we just patched: the reconciler must not let its live
+    // value "confirm" this entry before the source actually carries it.
+    notePendingComponentProp(s.editableIndex, control.key, value, el)
   }
 
   dragSaveBegin()

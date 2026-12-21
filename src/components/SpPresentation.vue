@@ -326,6 +326,7 @@ import { quitDragEditing, onDeckIndexChange, dragSaveState, consumeSavedFlash, i
 import { clearEditSelection, installEditSelectionClick, rebindSelection, syncEditableHover, clearEditableHover, setAuthoringHover } from '../composables/useEditControls'
 import SpEditPanel from './SpEditPanel.vue'
 import { reconcileOptimistic, lastResolvedTemplate, setOptimisticSnapshotSyncer, optimisticRawSlideSources } from '../composables/optimisticEdits'
+import { reconcileComponentProps, reconcileComponentTemplate } from '../composables/componentEditOptimistic'
 import SpSlide from './SpSlide.vue'
 import SpDevPane from './SpDevPane.vue'
 import SpPresenterView from './SpPresenterView.vue'
@@ -1232,6 +1233,10 @@ function updateSlides(templateHtml: string) {
   // Reconcile pending optimistic writes against the authoritative payload:
   // confirmed entries drop, raced ones are topped back up so nothing regresses.
   templateHtml = reconcileOptimistic(templateHtml)
+  // Component path: pending prop overrides are rewritten into the template
+  // itself, so remounted components come up at their committed values instead
+  // of flickering to stale ones until the post-mount reconcile tops them up.
+  templateHtml = reconcileComponentTemplate(templateHtml)
   lastResolvedTemplate.value = templateHtml
   rawSlideSources.value = extractRawSlideSources(templateHtml)
   const fixedHtml = wrapEmojisInSvg(annotateEditableWithIndex(fixVoidElementsHtml(templateHtml)))
@@ -1275,6 +1280,22 @@ function updateSlides(templateHtml: string) {
   highlightSlideIndices(changedIndices).then(() => {
     contentVersion.value++
   })
+  reconcileAfterRemount()
+}
+
+// After the rebuild lands, top freshly-mounted components back up with any
+// committed-but-unconfirmed optimistic prop writes (a write baked into source
+// may not have reached this render yet). Runs at the tail of *every* rebuild —
+// direct SSE updates and deferred drag-session flushes alike — so a stale
+// payload can never silently drop a pending write: the flush used to rebuild
+// without reconciling, snapping boxes back to an older commit until the next
+// update landed. Two passes: the first nextTick covers the re-render, the
+// second instances mounting during highlight processing.
+async function reconcileAfterRemount() {
+  await nextTick()
+  reconcileComponentProps(document.body)
+  await nextTick()
+  reconcileComponentProps(document.body)
 }
 
 defineExpose({ updateSlides })
