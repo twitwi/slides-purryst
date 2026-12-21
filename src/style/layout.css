@@ -25,6 +25,11 @@ body {
   top: 0;
   left: 0;
   z-index: 1;
+  /* Slide-colored backing behind the transition slots: slide-up exposes
+     top/bottom bands and zoom the ring of a shrinking slide mid-animation,
+     so those frames fade against the slide color instead of the black page.
+     The box is exactly the slide rect — the letterbox around it stays black. */
+  background: var(--sp-bg);
 }
 
 .sp-global-top,

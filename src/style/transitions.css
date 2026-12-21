@@ -1,49 +1,44 @@
+/* The three slots (prev / current / next) are preloaded stacked at the same
+   spot; opacity alone decides which is seen. The flanking ones are hidden
+   and inert, and on a slide change the outgoing slide animates out to its
+   flank state while the incoming one animates in from the mirrored state —
+   a crossfade over the slide-colored backing (`.sp-scale-wrap`), never a
+   hard cut over the black page. */
 .sp-slide.sp-slide-prev,
 .sp-slide.sp-slide-current,
 .sp-slide.sp-slide-next {
   position: absolute;
   top: 0;
-  bottom: 0;
+  left: 0;
   width: 100%;
   height: 100%;
 }
 
-.sp-slide.sp-slide-prev { left: -100%; }
-.sp-slide.sp-slide-current { left: 0; }
-.sp-slide.sp-slide-next { left: 100%; }
-
-/* ── Hide off-screen slides per transition type ── */
-.sp-fade .sp-slide.sp-slide-prev,
-.sp-fade .sp-slide.sp-slide-next,
-.sp-zoom .sp-slide.sp-slide-prev,
-.sp-zoom .sp-slide.sp-slide-next,
-.sp-slide-up .sp-slide.sp-slide-prev,
-.sp-slide-up .sp-slide.sp-slide-next,
-.sp-none .sp-slide.sp-slide-prev,
-.sp-none .sp-slide.sp-slide-next {
+.sp-slide.sp-slide-prev,
+.sp-slide.sp-slide-next {
   opacity: 0;
+  pointer-events: none;
 }
 
-/* ── Per-transition transforms for off-screen slides ── */
+/* ── Per-transition transforms for the flanking slots (out/in endpoints) ── */
 .sp-zoom .sp-slide.sp-slide-prev { transform: scale(1.1); }
 .sp-zoom .sp-slide.sp-slide-next { transform: scale(0.8); }
 .sp-slide-up .sp-slide.sp-slide-prev { transform: translateY(calc(-1 * var(--sp-design-height) / 20)); }
 .sp-slide-up .sp-slide.sp-slide-next { transform: translateY(calc(var(--sp-design-height) / 20)); }
 
-/* ── Transition property on the current slide ── */
-.sp-fade .sp-slide.sp-slide-current {
+/* ── Every slot transitions, so the outgoing slide animates to its flank
+   state while the incoming one animates in from it ── */
+.sp-fade .sp-slide {
   transition: opacity var(--sp-transition-duration, 0.3s) ease;
 }
-.sp-zoom .sp-slide.sp-slide-current {
-  transition: opacity var(--sp-transition-duration, 0.3s) ease,
-              transform var(--sp-transition-duration, 0.3s) ease;
-}
-.sp-slide-up .sp-slide.sp-slide-current {
+.sp-zoom .sp-slide,
+.sp-slide-up .sp-slide {
   transition: opacity var(--sp-transition-duration, 0.3s) ease,
               transform var(--sp-transition-duration, 0.3s) ease;
 }
 
-/* ── Swapping: start state for current slide when transitioning ── */
+/* ── Swapping: pin the incoming slide to its off-screen start for one
+   frame, then release it so the transition animates it in ── */
 .sp-swapping .sp-slide-current { opacity: 0 !important; }
 
 .sp-swapping.sp-zoom .sp-slide-current { transform: scale(0.8) !important; }
@@ -53,9 +48,17 @@
 .sp-swapping.sp-dir-backward.sp-zoom .sp-slide-current { transform: scale(1.1) !important; }
 .sp-swapping.sp-dir-backward.sp-slide-up .sp-slide-current { transform: translateY(calc(-1 * var(--sp-design-height) / 20)) !important; }
 
-/* Direction-specific speed (e.g. 3× faster when going backward) */
-.sp-dir-backward.sp-fade .sp-slide.sp-slide-current,
-.sp-dir-backward.sp-zoom .sp-slide.sp-slide-current,
-.sp-dir-backward.sp-slide-up .sp-slide.sp-slide-current {
+/* The outgoing slide — forward: the one that just landed in the prev slot,
+   backward: the one in the next slot — is held visible for that same frame,
+   then released to fade/scale/slide out. This is what makes the swap a
+   crossfade instead of an instant disappearance. */
+.sp-swapping.sp-dir-forward .sp-slide.sp-slide-prev { opacity: 1 !important; transform: none !important; }
+.sp-swapping.sp-dir-backward .sp-slide.sp-slide-next { opacity: 1 !important; transform: none !important; }
+
+/* Direction-specific speed (e.g. 3× faster when going backward), applied to
+   every slot so outgoing and incoming stay in sync */
+.sp-dir-backward.sp-fade .sp-slide,
+.sp-dir-backward.sp-zoom .sp-slide,
+.sp-dir-backward.sp-slide-up .sp-slide {
   transition-duration: calc(var(--sp-transition-duration, 0.3s) / 3);
 }

@@ -1855,10 +1855,15 @@ of anim spec actions.
 fit the browser window based on the design width/height ratio
 (`--sp-design-width` / `--sp-design-height`).
 
-**Transitions** — three slides are preloaded (prev at final step, current,
-next at step 0). On slide change, the transition class (e.g. `fade`) triggers
-CSS transitions on the swapped slides; direction is tracked as `sp-dir-forward`
-/ `sp-dir-backward`.
+**Transitions** — three slides are preloaded stacked at the same spot (prev at
+final step, current, next at step 0); the flanking ones are hidden by opacity
+alone and inert (`pointer-events: none`). On slide change the transition class
+(e.g. `fade`) triggers CSS transitions on every slot: the outgoing slide
+animates out to its flank state while the incoming one animates in from the
+mirrored state — a crossfade, not a hard cut. Direction is tracked as
+`sp-dir-forward` / `sp-dir-backward` (backward runs 3× faster), and
+`.sp-scale-wrap` carries a slide-colored backing (`--sp-bg`) so mid-transition
+frames never expose the black page behind.
 
 ### 21.4 Conventions
 

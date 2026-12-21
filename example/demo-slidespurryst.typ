@@ -207,13 +207,6 @@
 
   #img(path("./slides-purryst-banner.svg"))
 
-  Next is "fade" (with 100ms).
-]
-
-#slide(transition: "fade", transitionDuration: "100")[
-  == This one is "fade" (with 100ms)
-
-  #img(path("./slides-purryst-banner.svg"), style: "transform: scale(-1,1)")
 ]
 
 // ============================================================
