@@ -3,7 +3,7 @@
     <CompRectOverlay
       v-for="o in overlays" :key="o.uid"
       :host="o.host" :rect-key="o.key" :value="o.value"
-      :editable-index="o.index" :slide="o.slide"
+      :editable-index="o.index" :slide="o.slide" :tag="o.tag"
     />
   </div>
 </template>
@@ -23,6 +23,7 @@ import CompRectOverlay from './CompRectOverlay.vue'
 import { spApi } from '../sp-api'
 import { useStorage } from '../composables/useStorage'
 import {
+  componentTagOf,
   defaultControlsForElement,
   eachMountedComponent,
   readComponentProp,
@@ -38,6 +39,14 @@ interface OverlayDesc {
   value: string
   index: number
   slide: number
+  /**
+   * Registered tag of the host's component, resolved *here* (while the host
+   * is still mounted). A gesture that outlives a dev-server remount commits
+   * against a stale host, whose tag can no longer be resolved from the DOM
+   * (the component root is a plain `div` once the instance unmounts) — the
+   * overlay passes this along so the write is routed to the right call.
+   */
+  tag?: string
 }
 
 const root = ref<HTMLElement | null>(null)
@@ -68,12 +77,13 @@ function reconcile() {
     if (!spec) return
     const index = editableIndexOf(host)
     const slide = typeof slideNumRef.value === 'number' ? slideNumRef.value : -1
+    const tag = componentTagOf(host)
     for (const [key, cfg] of Object.entries(spec)) {
       const c = (cfg ?? {}) as RectControlKind
       if (c.kind !== 'rect') continue
       const value = readComponentProp(host, key)
       if (typeof value !== 'string') continue
-      found.push({ uid: uidSeed++, host, key, value, index, slide })
+      found.push({ uid: uidSeed++, host, key, value, index, slide, tag })
     }
   })
   // Keep existing overlay instances alive across re-scans (preserve handles

@@ -80,15 +80,19 @@
 
 #let pending-anno = state("slides-purryst-pending-anno", none)
 
-// Per-tag instance ordinal: every rendered `component()` call is numbered
-// 0, 1, … per tag name, in document order (the bump lives in the same
-// context block that stamps the anchor). The preprocessor only anchors
-// `#slide`/`#drag`/`sp-edit` calls, so several `#c("tag", …)` instances in one
-// slide all share the enclosing slide's anchor; the ordinal is stamped into
-// `data-sp-edit-site` as `inst` so the edit server can route a prop write to
-// the right call (`findComponentCallInRegion`) when `site.tag` routing kicks
-// in — otherwise every edit would land on the first instance. The state is a
-// list of the tags seen so far; the ordinal is this tag's occurrence count.
+// Per-tag instance ordinal for *registered* component tags: each rendered
+// `component()` call is numbered 0, 1, … per tag name, in document order (the
+// bump lives in the same context block that stamps the anchor). The
+// preprocessor only anchors `#slide`/`#drag`/`sp-edit` calls, so several
+// `#c("tag", …)` instances in one slide all share the enclosing slide's
+// anchor; the ordinal is stamped into `data-sp-edit-site` as `inst` so the
+// edit server can route a prop write to the right call — globally by
+// occurrence (`findComponentCallByInst`), which also survives a stolen or
+// stale anchor, and within the anchor's region otherwise. Unregistered sites
+// (`#drag`, `sp-edit` functions) stay ordinal-free on purpose: a present
+// `inst` tells the server the element is a component instance whose write
+// must not fall through onto an enclosing call. The state is a list of the
+// tags seen so far; the ordinal is this tag's occurrence count.
 // NB: the bump must stay a pure function-form update (`update(l => l + …)`)
 // that never reads the state — the get-then-update-with-the-read pattern makes
 // each update take one extra layout iteration to propagate, and typst gives
@@ -148,12 +152,19 @@
     // Every registered custom-component tag gets a source anchor so the panel
     // can re-locate it (merging the `.vue` default spec, if any, client-side).
     // Non-registered tags only get the anchor when they carry an `sp-edit`.
-    // Instance ordinal for this tag (see `comp-inst-state`): this tag's
-    // occurrence count so far, bumped here in the same context block that
-    // stamps the anchor, so instances of one tag get 0, 1, … in document order.
-    let inst = comp-inst-state.get().filter(n => n == name).len()
-    comp-inst-state.update(l => l + (name,))
     let is-comp = is-component-tag(name)
+    // Instance ordinal for registered tags (see `comp-inst-state`): this
+    // tag's occurrence count so far, bumped here in the same context block
+    // that stamps the anchor, so instances of one tag get 0, 1, … in document
+    // order. Only registered tags are counted: the edit server treats a
+    // present `inst` as "this element is a component instance" and refuses to
+    // write its props into an enclosing call, so legacy sites (`#drag`,
+    // `sp-edit` functions) must stay ordinal-free to keep their write path.
+    let inst = none
+    if is-comp {
+      inst = comp-inst-state.get().filter(n => n == name).len()
+      comp-inst-state.update(l => l + (name,))
+    }
     if (editable != none or is-comp) {
       out.insert("data-sp-edit-site", json-values(source-site(inst: inst)))
     }

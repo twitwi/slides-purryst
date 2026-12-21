@@ -57,6 +57,15 @@ const props = withDefaults(defineProps<{
   value: string
   editableIndex: number
   slide: number
+  /**
+   * Registered tag of the host's component, captured by the edit layer while
+   * the host was still mounted. A gesture that outlives a dev-server remount
+   * commits against a stale host whose tag no longer resolves from the DOM
+   * (the component root is a plain `div` once the instance unmounts, and
+   * `siteOfElement` would fall back to that) — when present, this overrides
+   * the resolved tag so the write routes to the right `#c("tag", …)` call.
+   */
+  tag?: string
 }>(), {})
 
 const el = ref<HTMLElement | null>(null)
@@ -188,6 +197,13 @@ function commit(keepEditing = false) {
     return
   }
   const site = siteOfElement(props.host)
+  // Stale-host guard: a gesture that outlived a dev-server remount commits
+  // against a disconnected host whose component instance is unmounted, so
+  // `siteOfElement` cannot resolve its tag and falls back to the root's plain
+  // tag name ("div") — which would route the write nowhere and (before the
+  // server-side slide guard) corrupt the enclosing `#slide(...)`. The edit
+  // layer captured the real tag while the host was mounted; prefer it.
+  if (props.tag) site.tag = props.tag
   const control: EditControl = { key: props.rectKey, kind: 'rect', value: newVal, label: props.rectKey }
   commitEditableElement(props.host, site, control, newVal)
     .then(() => { lastSynced = newVal })
@@ -229,11 +245,19 @@ function stopDrag() {
   // a panel the user has closed, but if the panel is already open it should
   // follow the gesture and select the component being moved, so the properties
   // shown always match the box being dragged.
-  if (clickIntent) {
+  // A stale (disconnected) host is not selected: its site would resolve to an
+  // unresolvable tag. When a remount replaced it mid-gesture, the selection
+  // (made on the live host at press time) is restored by `rebindSelection`
+  // against the fresh DOM instead.
+  if (props.host.isConnected) {
+    if (clickIntent) {
+      clickIntent = false
+      selectEditElement(props.host)
+    } else if (hasEditSelection.value) {
+      selectEditElement(props.host)
+    }
+  } else {
     clickIntent = false
-    selectEditElement(props.host)
-  } else if (hasEditSelection.value) {
-    selectEditElement(props.host)
   }
   commitGestureEnd()
 }
