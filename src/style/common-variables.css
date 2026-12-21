@@ -28,6 +28,7 @@
   &[data-dark-mode="dark"] {
     --sp-text:   lch(98 20 var(--sp-theme-hue));
     --sp-bg:     lch(10 5 var(--sp-theme-hue));
+    --sp-accent-text: color-mix(in srgb, var(--sp-accent) 65%, var(--sp-auto-white) 35%);
   }
   
   /* −−− Useful design variables −−− */
@@ -58,6 +59,9 @@
   --sp-gray-950: color-mix(in srgb, var(--sp-gray-500), var(--sp-auto-black) 90%);
 
   /* −−− Accent variations −−− */
+  /* Accent usable as heading/text color (theme-simple h3, theme-funky);
+     lightened in dark mode so it keeps contrast on the dark bg. */
+  --sp-accent-text: var(--sp-accent);
   --sp-accent-mid:     color-mix(in oklch shorter hue, var(--sp-accent) 60%, var(--sp-accent-2));
   --sp-accent-dark:    color-mix(in srgb, var(--sp-accent), var(--sp-auto-black) 20%);
   --sp-accent-light:   color-mix(in srgb, var(--sp-accent), var(--sp-auto-white) 70%);

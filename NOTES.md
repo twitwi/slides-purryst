@@ -2,8 +2,6 @@
 ## NEXT1
 
 - [ ] review demo that has too many draggable tests that ended committed?
-- [ ] check theme size (top level seem too big compared to bullets and second level bullets somewhat are too small
-- [ ] better sp-anim-shown tagging to avoid squared opacity triggers
 - [ ] if animactiontype not found, should feedback
 - [ ] check integrated: anims + typst etc from bagging
 - [ ] check integrated: bib could maybe inject hidden inputs? + labels + :has(> :hover) to have mouse hover focusing like :target + bib interfers with inserting chunks?
@@ -14,7 +12,6 @@
 - [ ] why is live typst update slow? -> seems that it is the full content reload on the client side
 - [ ] Track useless recomputes (loopy + process html only once + overview+liveupate=memhog)
 - [ ] ^ could pass some exclude list to startTypstDev, for non-main typst process, because if 10 main, 10 start, each recompiles the 9 others on change while they cannot inter-include (I guess)
-- [ ] check why draggable pop up bibliography errors (and  hog memory?)
 
 - [ ] authoring mode clicking overview might show the slides at its last step,
 - [ ] slide transitions recheck? currently ugly blinky
@@ -26,6 +23,7 @@
 - [ ] on mouse hover of the slide super mario hills (capsules), show a preview? or the title at least?
 
 - [ ] allow pasting an image (jpg, png, svg, etc), if server, it proposes to add it too the deck directory, and to include it via sp-img, maybe in a drag
+- [ ] consider making the theme chooser a plugin, or a authoring mode feature
 
 ## NEXT2
 

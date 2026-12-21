@@ -407,6 +407,53 @@ there is currently no Typst helper to fill it. Persistent content (headers,
 footers) is usually done per-slide, or injected globally via the `css` /
 `js-mounted` keys of `#sp-init` (§3.3) in the Typst path.
 
+### Headings, subtitles & list nesting
+
+Heading levels carry the deck structure. Typst's HTML export maps heading
+level N to `<h{N+1}>`, and the `#h1[...]` shortcut emits a literal `<h1>`:
+
+| Element | Role | Typst |
+|---|---|---|
+| `h1` | title slide | `#h1[...]` |
+| `h2` | part / section slide | `= Part name` |
+| `h3` | slide title (most slides) | `== Slide title` |
+| `h4` | in-slide section label | `=== Section` |
+| `h5`, `h6` | minor | `====`, `=====` |
+
+Themes scale and color these (conference exposes `--h1-em` / `--h2-em` /
+`--h3-em`); in themes with centered showcase slides (conference), a slide
+containing an `h1` or `h2` centers its whole content block.
+
+A subtitle hugs the title with `#subtitle[...]` (`<p class="sp-subtitle">`),
+at any heading level:
+
+```typst
+#slide[
+  == A slide with a subtitle
+
+  #subtitle[Subtitles clarify the slide's intent]
+
+  - The content starts here
+]
+```
+
+`h4` is deliberately *not* a subtitle: in the "`h4` + bullets" shape the first
+`h4` also sits right under the title, and CSS cannot tell the two intents
+apart — so `h4` keeps a single role (section label) and the subtitle is
+explicit markup instead.
+
+The section label has two variants (the `is-*` convention, §3.4):
+`is-big-h4` (0.9em subheading) and `is-upcase-h4` (upcased and tracked,
+size-agnostic). Apply them globally through the `variants` config or per slide
+with `#slide(class: "is-big-h4")`; both also work on theme-less decks. The
+knobs are orthogonal (size vs case), so they compose from any mix of sources
+— e.g. one variant per slide, the other in the config — with no compound
+rule to keep in sync.
+
+Lists nest down to three levels: each level steps down in size (1 → 0.85 →
+0.765 of the base) and takes the UA marker shape (disc, circle, square);
+nested lists do not shrink multiplicatively.
+
 ## 5. Revealing content step by step
 
 Every slide has a **step index** from `0` (shows everything always visible) up

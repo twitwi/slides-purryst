@@ -73,6 +73,23 @@ The user is expected to copy the fonts of interest explicitly, or use other sour
         }
     }
 }}
+/* h4 section-label variants. They declare the h4 variables ON the h4
+   element: a direct declaration beats the value a theme inherits from the
+   slide scope whatever the specificity, so the variants compose with any
+   theme and work per-slide (`#slide(class: …)`) as well as globally.
+   Orthogonal knobs: big owns the size, upcase owns the case. Because the
+   knobs never overlap, they compound from any mix of sources (one
+   per-slide, one in the config `variants`, …) — no compound rule needed,
+   none to keep in sync. */
+.is-big-h4 { :root& .sp-slide:not(.nogt), .sp-slide& {
+    h4 { --h4-em: 0.9; }
+}}
+.is-upcase-h4 { :root& .sp-slide:not(.nogt), .sp-slide& {
+    h4 {
+        --h4-transform: uppercase;
+        --h4-tracking: 0.08em;
+    }
+}}
 /* on by default */
 :not(.isnt-helpers-01) { :root& .sp-slide:not(.nogt), .sp-slide& {
     .dnone { display: none !important; }
@@ -127,56 +144,59 @@ The user is expected to copy the fonts of interest explicitly, or use other sour
     --h1-em: 1.8;
     --h2-em: 2;
     --h3-em: 1.55;
-    /* theme utily variables */
-    --margin-factor: 1;
+    --h4-em: 0.8;
 
+    /* Showcase slides (title h1, part h2): the whole slide centers its
+       content block, text included. */
     &:has(h1,h2:not(.sp-bib *)) {
         display: flex;
         justify-content: center;
         align-items: center;
-    }
-    h1, h2, h3 {
-        &:has(+ h4),
-        ~ h4:has(+ h4) { margin-bottom: 0em; }
+        text-align: center;
     }
     h1 {
         font-size: calc(1em * var(--h1-em));
-        &, ~ h4 {
-            margin-bottom: calc(0.8em * var(--margin-factor));
-        }
-        ~ h4 {
-            --margin-factor: var(--h1-em);
-            color: var(--sp-text);
-            opacity: 0.8;
-        }
     }
     h2 {
         font-size: calc(1em * var(--h2-em));
         color: var(--sp-auto-black);
         text-align: center;
         background: hsl(0 0% calc(100% - 100% * var(--sp-darkness)) / 0.75);
-        &, ~ h4 {
-            margin-bottom: calc(0.3em * var(--margin-factor));
-        }
-        ~ h4 {
-            --margin-factor: var(--h2-em);
-            color: var(--sp-text);
-            text-align: center;
-            opacity: 0.8;
-        }
     }
     h3 {
         font-size: calc(1em * var(--h3-em));
         color: var(--sp-accent);
         text-align: center;
         font-weight: 700;
-        &, ~ h4 {
-            margin-bottom: calc(0.3em * var(--margin-factor));
-        }
-        ~ h4 {
-            --margin-factor: var(--h3-em);
-        }
+        margin-bottom: 0.5em;
     }
+    /* Subtitle: an explicit `#subtitle[]` under a heading. It hugs the
+       heading above it and reads as part of the title block. (An adjacent h4
+       is NOT a subtitle: the "h4 + bullets" shape puts the first h4 right
+       under the title too, and CSS cannot tell the two intents apart — h4
+       keeps a single role, the section label below.) */
+    :is(h1, h2, h3) + .sp-subtitle {
+        font-size: 0.75em;
+        font-weight: 500;
+        color: var(--sp-text-3);
+        text-align: center;
+        line-height: 1.25;
+        margin: 0 0 0.9em;
+    }
+    :is(h1, h2, h3):has(+ .sp-subtitle) { margin-bottom: 0.15em; }
+    /* Section h4: an in-slide section label — smaller than body text,
+       accented, with air above to separate it from what precedes. The size
+       / transform / tracking come from variables so the is-big-h4 and
+       is-upcase-h4 variants can reshape it without a specificity fight. */
+    h4 {
+        font-size: calc(1em * var(--h4-em));
+        font-weight: 700;
+        color: var(--sp-accent);
+        margin: 0.8em 0 0.25em;
+        text-transform: var(--h4-transform, none);
+        letter-spacing: var(--h4-tracking, normal);
+    }
+    h4 + h4 { margin-top: 0.3em; }
 }}
 
 .theme-draft { :root& .sp-slide:not(.nogt), .sp-slide& {

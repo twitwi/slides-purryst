@@ -13,6 +13,14 @@
 
 #let p     = c.with("p")
 #let a     = c.with("a")
+
+// Subtitle companion of the heading right above it: renders as
+// `<p class="sp-subtitle">`. Themes style it hugging the preceding h1/h2/h3.
+// Deliberately not "an h4 right under the heading": in the "h4 + bullets"
+// shape the first h4 also sits right under the title, and CSS cannot tell
+// the two intents apart — h4 keeps a single role (section label), so the
+// subtitle is explicit markup instead.
+#let subtitle(body) = c("p", class: "sp-subtitle", body)
 #let div   = c.with("div")
 #let span  = c.with("span")
 #let input = c.with("input")

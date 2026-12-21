@@ -4,6 +4,7 @@ dist/
 ,,*
 example/demo-slidespurryst.pdf
 example/demo-slidespurryst.html
+example/test-purryst-*.html
 *.tsbuildinfo
 # link
 /slides-purryst
