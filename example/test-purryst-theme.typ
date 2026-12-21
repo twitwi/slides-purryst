@@ -6,9 +6,14 @@
   // chooser strip styling (global layer; the strip lives outside .sp-slide)
   css: "
     .sp-chooser {
-      position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+      position: fixed; bottom: 10px; left: 10%; right: 10%;
       z-index: 30; display: flex; flex-wrap: wrap; justify-content: center;
+      align-items: center;
+      flex-direction: column;
       gap: 6px; max-width: 92vw; font-size: 13px;
+      background: rgb(from var(--sp-bg-2) r g b / 0.8);
+      padding: .3em;
+      border-radius: .1em;
     }
     .sp-chooser .sp-chip {
       border: 1px solid var(--sp-border); background: var(--sp-bg-2);
@@ -16,7 +21,7 @@
       cursor: pointer; font: inherit;
     }
     .sp-chooser .sp-chip:hover { color: var(--sp-text); }
-    .sp-chooser .sp-chooser-label { align-self: center; opacity: 0.55; padding-right: 2px; }
+    .sp-chooser .sp-chooser-label { align-self: center; padding-right: 2px; }
     .sp-chooser .sp-chip[data-active] {
       background: var(--sp-accent); border-color: var(--sp-accent);
       color: var(--sp-auto-white);
@@ -53,6 +58,9 @@
   ",
 )
 
+#let variants-to-show = "big-h4 upcase-h4 center-h2 | small smaller smallerer sharp | paper draft".split(" ")
+#let variant-comments = ("center-h2": "visible only in the overview")
+
 // 1. Title slide (H1) with a subtitle
 #slide[
   #h1[SlidesPurr(yst)]
@@ -62,7 +70,7 @@
   A theme-shape gallery: every layout pattern, side by side.
 
   Variants \
-  #for v in "big-h4 upcase-h4 | small sharp | paper draft".split(" ") { if v == "|" { [\ ] } else [ #ccode[is-#v]] }
+  #for v in variants-to-show { if v == "|" { [\ ] } else [ #ccode[is-#v]] }
 ]
 
 // 2. Part slide (H2)
@@ -149,118 +157,41 @@
   #subtitle[The `is-*` variants, one slide each]
 ]
 
+#let variant-slide-content = [
+  === First section
+
+  - Point A of the first section
+    - Sub A1 detail
+    - Sub A2 detail
+
+  === Second section
+
+  - Point C of the second section
+    - Sub C2 detail
+]
+
+#let variant-slide(variant) = slide(class: "is-"+variant)[
+  == Variant: #raw("is-"+variant)
+  #variant-slide-content
+]
+
+
 #slide[
   == Variant: none (default)
-
-  === First section
-
-  - Point A of the first section
-    - Sub A1 detail
-
-  === Second section
-
-  - Point C of the second section
-    - Sub C2 detail
+  #variant-slide-content
 ]
 
-#slide(class: "is-big-h4")[
-  == Variant: is-big-h4
-
-  === First section
-
-  - Point A of the first section
-    - Sub A1 detail
-
-  === Second section
-
-  - Point C of the second section
-    - Sub C2 detail
-]
-
-#slide(class: "is-upcase-h4")[
-  == Variant: is-upcase-h4
-
-  === First section
-
-  - Point A of the first section
-    - Sub A1 detail
-
-  === Second section
-
-  - Point C of the second section
-    - Sub C2 detail
-]
+#for v in variants-to-show {
+  if v != "|" { variant-slide(v) }
+}
 
 // 8c. Compound: the two h4 variants together — orthogonal knobs (size vs
 // case), so the compound is automatic whichever source sets each one
 #slide(class: "is-big-h4 is-upcase-h4")[
   == Variant: is-big-h4 + is-upcase-h4
 
-  === First section
+  #variant-slide-content
 
-  - Point A of the first section
-    - Sub A1 detail
-
-  === Second section
-
-  - Point C of the second section
-    - Sub C2 detail
-]
-
-#slide(class: "is-small")[
-  == Variant: is-small
-
-  === First section
-
-  - Point A of the first section
-    - Sub A1 detail
-
-  === Second section
-
-  - Point C of the second section
-    - Sub C2 detail
-]
-
-#slide(class: "is-sharp")[
-  == Variant: is-sharp
-
-  === First section
-
-  - Point A of the first section
-    - Sub A1 detail
-
-  === Second section
-
-  - Point C of the second section
-    - Sub C2 detail
-]
-
-#slide(class: "is-paper")[
-  == Variant: is-paper
-
-  === First section
-
-  - Point A of the first section
-    - Sub A1 detail
-
-  === Second section
-
-  - Point C of the second section
-    - Sub C2 detail
-]
-
-#slide(class: "is-draft")[
-  == Variant: is-draft
-
-  === First section
-
-  - Point A of the first section
-    - Sub A1 detail
-
-  === Second section
-
-  - Point C of the second section
-    - Sub C2 detail
 ]
 
 // ============================================================
@@ -269,28 +200,30 @@
 // outside the Vue root — swapping them there is exactly what the
 // framework does at boot (applyThemeClass), just under user control.
 // ============================================================
-#let chip(label, theme: none, variant: none) = {
+#let chip(label, theme: none, variant: none, title: none) = {
   let attrs = (class: "sp-chip")
   if theme != none { attrs.insert("data-sp-theme", theme) }
   if variant != none { attrs.insert("data-sp-variant", variant) }
+  if title != none { attrs.insert("title", title) }
   html.elem("button", attrs: attrs, label)
 }
 // NB: <sp-after> children are serialized into the global region, so the
 // strip's own class must live on an element INSIDE it, not on sp-after.
 #html.elem("sp-after")[
   #html.elem("div", attrs: (class: "sp-chooser"))[
-  #html.elem("span", attrs: (class: "sp-chooser-label"), "theme")
-  #chip("base", theme: "")
-  #chip("conference", theme: "conference")
-  #chip("simple", theme: "simple")
-  #chip("funky", theme: "funky")
-  #chip("draft", theme: "draft")
-  #html.elem("span", attrs: (class: "sp-chooser-label"), "variants")
-  #chip("is-big-h4", variant: "is-big-h4")
-  #chip("is-upcase-h4", variant: "is-upcase-h4")
-  #chip("is-small", variant: "is-small")
-  #chip("is-sharp", variant: "is-sharp")
-  #chip("is-paper", variant: "is-paper")
-  #chip("is-draft", variant: "is-draft")
+    #html.elem("div")[
+      #html.elem("span", attrs: (class: "sp-chooser-label"), "variants")
+      #for v in variants-to-show {
+        if v != "|" { chip("is-"+v, variant: "is-"+v, title: variant-comments.at(v, default: "")) }
+      }
+    ]
+    #html.elem("div")[
+      #html.elem("span", attrs: (class: "sp-chooser-label"), "theme")
+      #chip("base", theme: "")
+      #chip("conference", theme: "conference")
+      #chip("simple", theme: "simple")
+      #chip("funky", theme: "funky")
+      #chip("draft", theme: "draft")
+    ]
   ]
 ]

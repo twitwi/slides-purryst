@@ -9,7 +9,7 @@
        decks get the same convention the conference theme has, so title and
        part slides are not left-floating by default. `.nogt` slides opt out,
        and a bibliography-only slide (h2 inside .sp-bib) is not a showcase. */
-    &:not(.nogt):has(h1, h2:not(.sp-bib *)) {
+    &:not(.nogt):has(h1) {
         display: flex;
         justify-content: center;
         align-items: center;

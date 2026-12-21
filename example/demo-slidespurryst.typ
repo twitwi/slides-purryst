@@ -127,11 +127,7 @@
 // 2. Notes & Disclaimer
 // ============================================================
 #slide(no-toc: true)[
-  = Notes and Disclaimer: welcome to
-
-  #c("drag", box: "1422|31|468|183|0")[
-    #img(path("slides-purryst-banner-sticker.svg"))
-  ]
+  = Notes and Disclaimer: welcome to #img(path("slides-purryst-banner-sticker.svg"), style: "height: 150px; margin-bottom: -50px; margin-left: 10px;")
 
   - This presentation acts as
     - a tutorial/demo

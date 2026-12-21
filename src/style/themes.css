@@ -24,6 +24,14 @@ The user is expected to copy the fonts of interest explicitly, or use other sour
 
 
 /* Variants, meant to be combined with most themes */
+.is-center-h2 { :root& .sp-slide:not(.nogt), .sp-slide& {
+    &:has(h2:not(.sp-bib *)) {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+    }
+}}
 .is-small { :root& .sp-slide:not(.nogt), .sp-slide& {
     --sp-scale: 0.85;
 }}
