@@ -29,11 +29,10 @@
 // On-slide geometric drag handles for a custom-component *rect* control.
 //
 // A custom component whose `<sp-edit>` descriptor exposes one or more
-// `kind:'rect'` controls (e.g. MessageBox's `box` *and* `badge`) gets one of
-// these overlays drawn per rect control. It mirrors `<sp-drag>`'s move /
-// resize / rotate gestures and overlay chrome, but is deliberately decoupled
-// from the legacy `<sp-drag>` drag registry: this overlay owns selection,
-// editing, focus and commit entirely itself. It stands *over* the region the
+// `kind:'rect'` controls (e.g. MessageBox's `box` *and* `badge`, or the
+// `drag` plugin's `box`) gets one of these overlays drawn per rect control,
+// with move / resize / rotate gestures and the overlay chrome. This overlay
+// owns selection, editing, focus and commit entirely itself. It stands *over* the region the
 // prop's x|y|w|h|rotate describes, and every gesture commit writes the new
 // value back through the descriptor `set-prop` path
 // (`commitEditableElement` → optimistic in-place patch on the mounted instance

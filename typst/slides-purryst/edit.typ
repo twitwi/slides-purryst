@@ -54,7 +54,7 @@
 //   sp-edit((
 //     "size":  (kind: "range",  min: 8,  max: 40),
 //     "color": (kind: "select", options: ("red", "blue")),
-//     "rbox":  (kind: "rect"),
+//     "box":   (kind: "rect"),
 //   ), current: (size: 16, color: "red"))
 //
 // `spec` is keyed by the *string* argument name; each value is a control-config

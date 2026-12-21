@@ -18,7 +18,7 @@
 // slide-filling layer (the clickable/selectable host the edit machinery
 // tracks), and the visible box inside it is the `data-rect="box"` region the
 // drag overlay paints and mirrors gestures onto. The `box` prop is the
-// `x|y|w|h|rotate` design-px rect string (same format as `sp-drag`'s `rbox`),
+// `x|y|w|h|rotate` design-px rect string (the rect-control convention),
 // so panel edits and drags write back to the `#c("text-box", box: …)` call.
 import { computed } from 'vue'
 import { parseRect, rectCss, px } from './rect'

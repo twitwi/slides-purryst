@@ -4,7 +4,7 @@ import SpPresentation from './components/SpPresentation.vue'
 import { spApi, exportInitOptions, runtimeStyleEls } from './sp-api'
 import SpAlternatives from './components/SpAlternatives.vue'
 import SpAnim from './components/SpAnim.vue'
-import SpDrag from './components/SpDrag.vue'
+
 import SpInclude from './components/SpInclude.vue'
 import SpSvg from './components/SpSvg.vue'
 import SpStep from './components/SpStep.vue'
@@ -18,8 +18,8 @@ import { registry } from './plugin'
 import { parseElementToSlides, parseRawInto, extractRawSlideSources } from './composables/useSlides'
 import { preloadResource, preloadBinaryResource, setResourceIgnore, invalidateResourceByFilename, invalidateTextResources, getResource, getBinaryResource } from './composables/resources'
 import { fixVoidElementsHtml, annotateEditableWithIndex, wrapEmojisInSvg, setSelfClosableTags } from './composables/useSteps'
-import { dragSaveSettled } from './composables/dragEditing'
-import { lastResolvedTemplate } from './composables/optimisticEdits'
+import { saveSettled } from './composables/saveChip'
+
 import { resolveTopIncludes } from './composables/resolveIncludes'
 import { parseChunkletsFromText, mergeChunkletDefs } from './composables/useChunklets'
 import { processContentStyles } from './composables/styles'
@@ -37,7 +37,7 @@ import { pluginFactories } from './plugins/registry'
 const builtins: Record<string, Component> = {
   'sp-alternatives': SpAlternatives,
   'sp-anim': SpAnim,
-  'sp-drag': SpDrag,
+
   'sp-img': SpImg,
   'sp-include': SpInclude,
   'sp-svg': SpSvg,
@@ -252,7 +252,7 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
   }
   // TODO lifecycle: probably add a initPlugin (or onConfigParsed, cleaner than doing it in activate()) call + later onWillCreateApp?
 
-  // The deck's editable elements are `sp-drag`/`sp-slide` plus every registered
+  // The deck's editable elements are `sp-slide` plus every registered
   // custom component tag (declared SFCs + plugin-authored). This drives the
   // global editable-index annotation (and the server/live locators that share
   // the same tag set), so default-editable custom components get a stable
@@ -268,7 +268,6 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
   const rawHtml = getContentHtml()
   if (rawHtml.trim()) {
     const resolvedHtml = await resolveTopIncludes(rawHtml)
-    lastResolvedTemplate.value = resolvedHtml
     rawSlideSources.push(...extractRawSlideSources(resolvedHtml))
     const fixedHtml = wrapEmojisInSvg(annotateEditableWithIndex(fixVoidElementsHtml(resolvedHtml), editableTags))
     contentRoot = document.createElement('div')
@@ -461,7 +460,7 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
       // Hand the overview-open state to the next page load.
       try { sessionStorage.setItem('sp-live-overview', spApi.overview ? '1' : '0') } catch {}
       // New DOM is about to load; the fresh page shows the "saved" chip.
-      dragSaveSettled(true)
+      saveSettled(true)
       window.location.reload()
     })
     es.addEventListener('update', (event: MessageEvent) => {
@@ -491,7 +490,7 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
             // writes are topped back up at the tail of `updateSlides` itself,
             // so the deferred-flush path reconciles too.
             await nextTick()
-            dragSaveSettled()
+            saveSettled()
           })().catch(() => {})
         }
       })

@@ -48,7 +48,7 @@ export class KeymapManager {
     const km = this._resolve()
     const wrapped = this._wrapHandlers(km)
     this._unsubscribe = tinykeys(window, wrapped, {
-      ignore: (e) => defaultKeybindingsHandlerIgnore(e) || this._getContext().dragging,
+      ignore: (e) => defaultKeybindingsHandlerIgnore(e),
     })
   }
 

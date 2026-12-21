@@ -87,10 +87,17 @@ function reconcile() {
     }
   })
   // Keep existing overlay instances alive across re-scans (preserve handles
-  // mid-gesture) by reusing uids for unchanged host+key.
-  const prev = new Map(overlays.value.map(o => [`${o.host}::${o.key}`, o]))
+  // mid-gesture) by reusing uids for unchanged host+key. The map is keyed by
+  // the element object itself — stringifying a host (`${host}`) would collapse
+  // every element of the same type into one key and hand out duplicate uids.
+  const prev = new Map<HTMLElement, Map<string, OverlayDesc>>()
+  for (const o of overlays.value) {
+    let byKey = prev.get(o.host)
+    if (!byKey) { byKey = new Map(); prev.set(o.host, byKey) }
+    byKey.set(o.key, o)
+  }
   for (const o of found) {
-    const prior = prev.get(`${o.host}::${o.key}`)
+    const prior = prev.get(o.host)?.get(o.key)
     if (prior) o.uid = prior.uid
   }
   overlays.value = found
@@ -128,7 +135,7 @@ onBeforeUnmount(() => {
 <style scoped>
 /* The wrapper spans the slide's design space without itself becoming the
    resize/move target or intercepting clicks; overlays inside anchor to `.sp-slide`
-   at x|y|w|h|rotate design coordinates, exactly like `<sp-drag>`. */
+   at x|y|w|h|rotate design coordinates. */
 .sp-comp-edit-layer {
   position: absolute;
   inset: 0;

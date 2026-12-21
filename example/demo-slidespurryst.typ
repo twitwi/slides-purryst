@@ -22,9 +22,9 @@
 
 // The custom `editable` component (slide 1b) exposes `size`/`color` as edit
 // controls; the source-functions marker tells the preprocessor to stamp an
-// anchor on its call sites (drag/slide are built-in; any component that
-// exposes `sp-edit` controls needs listing here — a trailing `// ...` is a
-// comment and ignored).
+// anchor on its call sites (`slide` and the component call forms are
+// built-in; any other function that exposes `sp-edit` controls needs listing
+// here — a trailing `// ...` is a comment and ignored).
 //source-functions: editable
 
 // Runtime Vue SFC components: declare which `.vue` sources to compile in the
@@ -129,7 +129,7 @@
 #slide(no-toc: true)[
   = Notes and Disclaimer: welcome to
 
-  #drag(rbox: "1422|31|468|183|0")[
+  #c("drag", box: "1422|31|468|183|0")[
     #img(path("slides-purryst-banner-sticker.svg"))
   ]
 
@@ -163,7 +163,6 @@
 
 #style("
 .sp-include.fit-h svg, .fit-h { background: chartreuse; }
-.sp-drag.fit-h, .sp-drag-content.fit-h { outline: 10px solid red; }
 ")
 ]
 
@@ -245,7 +244,7 @@
   - #kbd([F]): Toggle fullscreen
   - #kbd([B]): Trigger blackout
 
-  #drag(rbox: "956|672|828|204|0")[
+  #c("drag", box: "956|672|828|204|0")[
     #div(class: "eg-small", [
       In this presentation
       - #kbd([T]): Toggle theme (TODO)
@@ -285,7 +284,7 @@
 
   #toc(start: "3", ctx: true)
 
-  #drag(rbox: "1202|62|525|961|0")[
+  #c("drag", box: "1202|62|525|961|0")[
     #div(style: "font-size: 25px; border: 5px solid gray; background: var(--sp-bg-2); padding: 10px; position: absolute; inset: 0; overflow: scroll;", [
       #h4[Full TOC]
       #toc()
@@ -296,23 +295,23 @@
 #slide[
   == Draggable Elements
 
-  In dev mode:
+  The #component("code", [drag]) plugin component places any content at a
+  #component("code", [x|y|w|h|rotate]) rect. In *authoring* mode:
 
-  - select with #component("b", [double click])
-  - move and resize
-  - validate by deselecting
+  - drag the box to move it, edge/corner handles to resize, the round handle to rotate
+  - a clean click opens its properties panel
   - the changes are saved to the source
-  - as a #component("code", [rbox: "..."]) attribute
+  - as a #component("code", [box: "..."]) argument of the #component("code", "#" + [c("drag", …)]) call
 
-  #drag(rbox: "1101|396|642|283|0")[
+  #c("drag", box: "1101|396|642|283|0")[
     #div(style: "display:inline-block;text-align:center;--eg-hue:270;padding:0.5em 1em;border-radius:6px;background: lch(60 40 var(--eg-hue));")[Draggable box (natural size)]
   ]
 
   #pause
 
-  #drag[#div(style: "background: rgb(255 255 0 / 0.5);")[stuff (created without rbox, it takes a default position until edited)]]
+  #c("drag")[#div(style: "background: rgb(255 255 0 / 0.5);")[stuff (created without a box, it takes a default position until edited)]]
 
-  #drag(rbox: "862|748|626|215|-15")[
+  #c("drag", box: "862|748|626|215|-15")[
     #div(style: "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;--eg-hue:120;background:lch(60 40 var(--eg-hue));")[One more box (fill and center+vcenter)]
   ]
 ]
@@ -324,11 +323,11 @@
 
   Same locations, should not blink, also should move the right one.
 
-  #drag(rbox: "1101|396|642|283|0")[
+  #c("drag", box: "1101|396|642|283|0")[
     #div(style: "display:inline-block;text-align:center;--eg-hue:270;padding:0.5em 1em;border-radius:6px;background:lch(90 40 var(--eg-hue));")[Draggable box (natural size)]
   ]
 
-  #drag(rbox: "931|656|892|184|23.8")[
+  #c("drag", box: "931|656|892|184|23.8")[
     #div(style: "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;--eg-hue:120;background:lch(90 40 var(--eg-hue));")[One more box (fill and center+vcenter)]
   ]
 
@@ -350,7 +349,7 @@
 ]
 
 #chunklet("Draggable Box", params: "x,y,w,h")[
-  #drag(rbox: "$x|$y|$w|$h|0")[
+  #c("drag", box: "$x|$y|$w|$h|0")[
     #div(style: "position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:var(--sp-bg-2); border-radius:0.25em; border: 5px solid var(--sp-border)")[Drag me]
   ]
 ]
@@ -412,7 +411,7 @@
     svg #cat:hover #catfill { fill: yellow; }
   ")
 
-  #drag(rbox: "1188|130|707|288|25.8")[
+  #c("drag", box: "1188|130|707|288|25.8")[
     Draggable cat
     #svg(path("./slides-purryst-banner-sticker.svg"), wrap: true, class: "smallcat")
   ]
@@ -861,7 +860,7 @@
 
   #anim("@add(glow, #catfill) | 2s @remove(glow, #catfill) ^ @add(pulse, #catTongue) | @add(dim, #cat)")
 
-  #drag(rbox: "959|461|960|540|0")[
+  #c("drag", box: "959|461|960|540|0")[
   - `@add(glow, #catfill)` — cat fill glows
   - `2s @remove(glow, #catfill) ^ @add(pulse, #catTongue)` — fill glow off, tongue pulses
   - `@add(dim, #cat)` — whole cat dims
@@ -987,7 +986,7 @@
 #slide[
   == anim — syntax reference
 
-  #drag(rbox: "144|122|1669|879|0")[
+  #c("drag", box: "144|122|1669|879|0")[
     #table[
       #tr[#th[Syntax]#th[Meaning]]
       #tr[#td[selector]#td[Show element(s) by CSS selector]]
@@ -1297,9 +1296,9 @@
   component plus a typst-side tag registration). Its `box` prop is the familiar
   #component("code", [x|y|w|h|rotate]) rect:
 
-  #c("text-box", box: "172|783|480|150|-12", text: "Drag me around", font-size: 44)
+  #c("text-box", box: "295|802|480|150|-0.7", text: "Drag me around", font-size: 44)
 
-  #c("text-box", box: "940|820|480|150|5", text: "Rotated", bg: "var(--sp-accent)", color: "#ffffff", font-size: 40)
+  #c("text-box", box: "1097|825|480|150|5", text: "Rotated", bg: "var(--sp-accent)", color: "#ffffff", font-size: 40)
 
   In *authoring* mode: the same rect drag handles plus a panel (text, colors,
   font size, radius) — and because the tag is listed in the plugin descriptor

@@ -31,6 +31,7 @@
 // `main.typ` calls it.
 
 #import "text-box.typ": text-box-plugin
+#import "drag.typ": drag-plugin
 
 // ---- registry --------------------------------------------------------------
 
@@ -38,7 +39,7 @@
 // Third-party `register-plugin` calls and descriptor objects in a deck's
 // plugin list append here.
 #let _runtime = state("sp-plugins-runtime",
-  (text-box-plugin,).map(p => (plugin: p, default: true)))
+  (text-box-plugin, drag-plugin,).map(p => (plugin: p, default: true)))
 
 // The deck's `#sp-init(plugins:)` entries (appended across calls), recorded
 // for `#plugin-defs()`. `none` = nothing declared → the default list.

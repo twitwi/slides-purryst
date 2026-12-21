@@ -1,5 +1,6 @@
 import type { SlidesPlugin } from '../types'
 import { bibCompactor, bibFiltering } from './bibPlugins'
+import { dragPlugin } from './dragPlugin'
 import { mathTokenClass } from './mathPlugins'
 import { textBoxPlugin } from './textBoxPlugin'
 
@@ -12,6 +13,7 @@ import { textBoxPlugin } from './textBoxPlugin'
 export const pluginFactories: Record<string, (options?: Record<string, unknown>) => SlidesPlugin> = {
   'bib-filtering': bibFiltering,
   'bib-compactor': bibCompactor,
+  'drag': dragPlugin,
   'math-token-class': mathTokenClass,
   'text-box': textBoxPlugin,
 }

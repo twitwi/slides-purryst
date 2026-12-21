@@ -6,7 +6,7 @@ import { getResource, preloadResource } from '../composables/resources'
 import { annotateEditableWithIndex, fixVoidElementsHtml } from '../composables/useSteps'
 import SpAlternatives from './SpAlternatives.vue'
 import SpAnim from './SpAnim.vue'
-import SpDrag from './SpDrag.vue'
+
 import SpImg from './SpImg.vue'
 import SpStep from './SpStep.vue'
 import SpStyle from './SpStyle.vue'
@@ -70,7 +70,7 @@ function buildComponent(html: string) {
     components: {
       'sp-alternatives': SpAlternatives,
       'sp-anim': SpAnim,
-      'sp-drag': SpDrag,
+
       'sp-img': SpImg,
       'sp-include': SpInclude,
       'sp-step': SpStep,

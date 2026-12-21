@@ -74,7 +74,8 @@ Inside the content you can use:
 
 - **Any regular HTML** (headings, lists, tables, `img`, …).
 - **Custom `<sp-*>` elements**: `<sp-slide>`, `<sp-steps>`/`<sp-step>`,
-  `<sp-anim>`, `<sp-include>`, `<sp-drag>`, `<sp-toc>`, and a few others.
+  `<sp-anim>`, `<sp-include>`, `<sp-toc>`, and a few others — plus the
+  plugin component tags (`<text-box>`, `<drag>`, …, §20.9).
 - **`<sp-before>` / `<sp-after>`** regions rendered once before/after all
   slides (persistent headers, footers, controls).
 - **A `<style>` / `<sp-style>`** block for global (or per-slide scoped) CSS.
@@ -622,46 +623,42 @@ network fetch** in every mode (dev, export, `file://`).
 
 ## 9. Draggable elements
 
+The `drag` plugin component places arbitrary content at an
+`x|y|w|h|rotate` rect — it replaces the legacy `#drag(...)` /
+`sp-drag` stack entirely. It ships in the *default plugin pack* (like
+`text-box`, §20.9), so no deck declaration is needed:
+
 ```html
-<sp-drag rbox="100|200|300|250|0">
+<drag box="100|200|300|250|0">
   <div style="background: var(--sp-accent-soft); padding: 1em;">
     Drag me
   </div>
-</sp-drag>
+</drag>
 ```
-
-`rbox="x|y|width|height|rotate"`. Geometry is snapped to whole design
-pixels (the 1920×1080 design space) as you drag, so committed values stay
-clean. Holding `Shift` while resizing snaps to the 20px grid, and while
-rotating snaps to 15°. A drag with no `rbox` (or an empty one,
-`rbox=""` / `#drag(rbox: "")`) renders as a centered box inset 25% on each
-side of the slide until its first gesture adds a real `rbox` to the source.
-Draggables work directly: pressing one moves
-it immediately, committing on release. Out of edit mode they carry no hover
-chrome, no selection and no overlay. **Double-click** a draggable to enter an
-explicit **edit mode** on the topmost one under the cursor: corner handles to
-resize, the top handle to rotate and arrow keys to nudge (`Shift` = 10px).
-Hit-testing respects the draggable's real rotated shape (not its bounding
-box) — handy for stacked overlaps, where **double-clicking the edited
-draggable steps to the one behind it** (one double-click per step, wrapping
-after the bottom-most) to reach a buried draggable. While editing, the
-selected draggable lifts to the top. Its changes are
-written on **deselect** — selecting another draggable (or double-clicking it)
-commits the previous one first, and clicking empty slide space commits and
-leaves edit mode — or via the slide-level **quit edit mode** button
-(top-right of the slide). Double-clicking the edited draggable again steps to
-the one behind it (or simply keeps editing when it is the only one);
-single-clicking another draggable re-targets the handles to it. Saving writes
-the new position back to source via `POST /__sp_edit`
-(falls back to the clipboard with an alert).
 
 **Typst:**
 
 ```typst
-#drag(rbox: "100|200|300|250|0")[
+#c("drag", box: "100|200|300|250|0")[
   Drag me
 ]
 ```
+
+The `#drag(...)` alias is shorthand for the same call — `#drag(box: "…")[…]`
+≡ `#c("drag", box: "…")[…]`. Every form is anchored like a component call, so
+all stay editable.
+
+The `box` rect is a single `rect` edit control (§9.1), so the geometry is
+edited with the on-slide drag handles: drag to move, edge/corner handles to
+resize (`Shift` snaps to the 20px grid), the round handle to rotate (`Shift`
+snaps to 15°), arrow keys to nudge (`Shift` = 10px). Geometry is snapped to
+whole design pixels (the 1920×1080 design space) as you drag, so committed
+values stay clean; every gesture commit writes the new `x|y|w|h|rotate`
+string back to the call's `box:` argument (or the `box` attribute in an HTML
+deck) via `POST /__sp_edit`. Out of edit mode the boxes carry no hover
+chrome, no selection and no overlay. A `drag` with no `box` renders at the
+component's default rect until its first gesture adds a real `box:` to the
+source.
 
 ### 9.1 Editing element properties (the descriptor layer)
 
@@ -673,8 +670,8 @@ the `.typ` source, and the dev server's live reload remounts the slide with the
 new value. Edits are auto-saved on every change.
 
 **Entering edit mode.** In *presentation* mode single clicks stay normal —
-nothing is hijacked. **Triple-click** an editable element (a custom component,
-its rect region, or a classic `<sp-drag>`) to switch to **authoring** mode and
+nothing is hijacked. **Triple-click** an editable element (a custom component
+or its rect region) to switch to **authoring** mode and
 enter edit at the same time: `navMode` becomes `authoring`, `spApi.editMode`
 turns on, the element is selected and the properties panel opens. Once in edit
 mode, a **single click** selects an editable element and
@@ -696,7 +693,7 @@ at compile time:
 - `data-sp-edit-site` — a JSON source anchor that tells the server which call
   to rewrite: `{ "file", "line", "offset", "fn", "ord" }`. The preprocessor
   injects an anchor immediately before *every* `#c("tag", …)` / `#c1(…)` /
-  `#component(…)` call site (as well as `#slide`, `#drag` and functions
+  `#component(…)` call site (as well as `#slide` and functions
   carrying `sp-edit:`), so a component's anchor always names its own call —
   the write lands there directly, verified against the site's tag; no
   instance ordinal is involved.
@@ -734,7 +731,7 @@ is locked to avoid racing with the drag commit. The `⚙` button simply toggles
 | `select`  | dropdown (`options` is a list)                       | |
 | `boolean` | checkbox (`on` / `off`)                              | |
 | `color`   | free text field + native color picker                 | picking fills/commits the hex; typing is free-form (any CSS colour, `var(…)`, gradient) |
-| `rect`    | read-only geometry summary                           | the geometry is actually edited with drag handles (§9), which write the same `rbox` |
+| `rect`    | read-only geometry summary                           | the geometry is actually edited with drag handles (§9), which write the same argument |
 
 **Typst:** a component opts in by passing a reserved `sp-edit` attr through
 `component()` together with the call's current named-argument values. The
@@ -808,8 +805,8 @@ To hand-wire an editable element in raw HTML, add `data-sp-edit` and
 `data-sp-edit-site` with the shape above; the server writes them back the same
 way.
 
-`<sp-drag>` itself is implemented precisely this way (a single `rect` control),
-so the properties panel and the drag handles converge on the same `rbox`
+`<drag>` itself is implemented precisely this way (a single `rect` control),
+so the properties panel and the drag handles converge on the same `box`
 argument.
 
 ### 9.1.1 Custom Vue components (the runtime descriptor)
@@ -864,13 +861,12 @@ For a `rect` control the component marks the draggable region(s) with a
 In authoring mode each `rect` control draws a move/resize/rotate overlay over its
 region (found via `data-rect`, mirroring the descriptor). The coordinates live in
 the component's prop as a `x|y|w|h|rotate` string (here `box="420|220|600|320|0"`);
-the overlay is a clean from-scratch layer (not `sp-drag`), so a component may
+the overlay is a clean, self-contained layer, so a component may
 expose **any number** of independently draggable rects. Dragging updates the
 region's inline style live; on gesture end a `set-prop` is posted that rewrites
 the `:box="…"` / `:badge="…"` attribute in the `.html` source in place.
 
-Editing entry differs from classic `<sp-drag>`: the overlay is fully
-**self-contained** (no `<sp-drag>` drag registry), so a component may expose any
+The overlay is fully **self-contained**, so a component may expose any
 number of rects and stumble-free single clicks stay put. The overlay mounts only
 while in edit mode. On a single press it selects the host component, opens the
 properties panel and enters geometry-edit mode (handles shown), but it *does not
@@ -1097,9 +1093,9 @@ Definitions live in a `<script type="text/html" class="sp-chunklets">` fragment
 ```html
 <script type="text/html" class="sp-chunklets">
   <sp-chunk name="box" params="x,y,w,h">
-    <sp-drag rbox="$x|$y|$w|$h|0">
+    <drag box="$x|$y|$w|$h|0">
       <div style="background: var(--sp-accent-soft); padding: 1em;"></div>
-    </sp-drag>
+    </drag>
   </sp-chunk>
 </script>
 ```
@@ -1117,7 +1113,7 @@ authoring nav bar. Select a chunklet, then click/drag on the slide.
 
 ```typst
 #chunklet("box", params: "x,y,w,h")[
-  #drag(rbox: "$x|$y|$w|$h|0")[
+  #c("drag", box: "$x|$y|$w|$h|0")[
     Drag me
   ]
 ]
@@ -1413,7 +1409,6 @@ Config is reactive and auto-saved. Access via `spApi.config` (`$sp.config`).
 | `fakeEndIndices` | Indices of fake-end slides |
 | `navLocked` | Nav bar visibility lock |
 | `overview` | Overview visibility (mirrors the local nav state) |
-| `dragging` | True while editing a `<sp-drag>` |
 | `editMode` | True when the descriptor-driven properties editor (§9.1) is active |
 | `config` | The reactive runtime config (see above) |
 | `showChunkletsBar` | Chunklet toolbar visibility |
@@ -1467,13 +1462,13 @@ import { bind } from 'slides-purryst'
 
 api.addKeymapSetup((keymap) => {
   keymap['x'] = bind(() => { /* handler */ }, {
-    when: (context) => !context.dragging,
+    when: (context) => context.authoring,
   })
 })
 ```
 
 `bind(handler, { when?, preventDefault? })` wraps a handler; `when` receives the
-live key context (`dragging`, `overview`, `presenter`, `blackout`, `devPane`,
+live key context (`overview`, `presenter`, `blackout`, `devPane`,
 `goPrompt`, `authoring`). Setups run in registration order after the default keymap, so a
 plugin can add keys or override existing ones (e.g. replace `ArrowLeft`).
 
@@ -1652,6 +1647,7 @@ explicit object-form `plugins:` config replaces everything:
 | `bib-compactor` | bibliography compaction |
 | `math-token-class` | `class:foo` labels inside MathML become CSS classes (§20.7) |
 | `text-box` | the `<text-box>` component + chunklets (below) |
+| `drag` | the `<drag>` positioned-content component (§9) |
 
 **`text-box`** — a positioned, fully editable text box:
 
@@ -1659,8 +1655,8 @@ explicit object-form `plugins:` config replaces everything:
 #c("text-box", box: "100|200|300|120", text: "Hello")
 ```
 
-`box` is the familiar `x|y|w|h|rotate` design-px rect (same format as
-`sp-drag`'s `rbox`); optional props: `text`, `color`, `bg`, `fontSize`,
+`box` is the familiar `x|y|w|h|rotate` design-px rect (the rect-control
+format); optional props: `text`, `color`, `bg`, `fontSize`,
 `radius` (empty/absent = theme defaults). In authoring mode the box shows the
 rect drag handles, and the panel exposes `box`/`text`/`color`/`bg`/`fontSize`/
 `radius` as controls; edits write back to the `#c("text-box", …)` call in the
@@ -1677,6 +1673,23 @@ the slide HTML, for HTML decks) and **TextBox (typst)** (`typst` kind: writes
 the `#c(…)` call into the `.typ` slide body) — both drag-placed with
 `x,y,w,h` params.
 
+**`drag`** — a positioned content region at a `box` rect; the replacement for
+the legacy `#drag(...)`/`sp-drag` stack (§9):
+
+```typst
+#c("drag", box: "100|200|300|250|0")[
+  Any content
+]
+```
+
+One `rect` control (`box`): the overlay gestures and the panel write the same
+argument back to the `#c("drag", …)` call (or the `box` attribute in an HTML
+deck). The `#drag(box: …)[…]` alias is shorthand for the same call (§9). No
+chunklets ship with it — define your own with `x,y,w,h` params
+(§14). Decks that replace the default pack with an explicit `plugins:` list
+(the escape hatch) pull the component plugins they need from the public API:
+`import { dragPlugin, textBoxPlugin } from 'slides-purryst'`.
+
 ## 21. Architecture
 
 ### 21.1 Project structure
@@ -1685,7 +1698,7 @@ the `#c(…)` call into the `.typ` slide body) — both drag-placed with
 bin/
   cli.mjs              # CLI entry: HTTP server, live reload, --copy groups
 lib/
-  edit-handler.mjs     # Shared /__sp_edit handler (drag, chunklets, set-prop)
+  edit-handler.mjs     # Shared /__sp_edit handler (chunklets, set-prop)
   typst-source-edit.mjs # Dependency-free Typst scanner + call/arg rewrite helpers
   copy-menu.mjs        # Dependency-free checkbox list behind the --copy selector
 src/
@@ -1702,7 +1715,6 @@ src/
     SpAnim.vue           # Spec-based animation engine
     SpStep.vue           # Runtime <sp-step> (compile-time equivalent in useSteps.ts)
     SpAlternatives.vue   # Cycle through children by step
-    SpDrag.vue           # Draggable positioned element
     SpInclude.vue        # External HTML inclusion
     SpEditPanel.vue      # Descriptor properties panel (edit mode, §9.1)
     SpSvg.vue            # SVG-specific inclusion
@@ -1758,7 +1770,8 @@ When `createSlidesPurryst()` boots:
 3. `extractRawSlideSources()` — save unmodified per-slide HTML for source display.
 4. `fixVoidElementsHtml()` — expand self-closed pivot elements (`<sp-anim/>` →
    `<sp-anim></sp-anim>`), quote-aware, driven by the registered-component set.
-5. `annotateEditableWithIndex()` — add `:editable-index` to `<sp-slide>`/`<sp-drag>`.
+5. `annotateEditableWithIndex()` — add `:editable-index` to `<sp-slide>` and
+   every registered custom-component tag.
 6. `parseElementToSlides()` — parse DOM into `SlideData[]`.
 7. On each rendered slide (current + preloaded neighbours), run
    `processSlideHtml()` lazily: process aliases, `sp-step`, `sp-steps`,

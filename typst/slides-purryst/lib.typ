@@ -3,7 +3,6 @@
 #import "jump.typ": jump, meanwhile, pause
 #import "alternatives.typ": alternatives
 #import "include.typ": include-fragment
-#import "drag.typ": drag
 #import "anim.typ": anim
 #import "notes.typ": notes
 #import "toc.typ": toc
@@ -23,7 +22,7 @@
 #import "edit.typ": sp-edit
 #import "common-tags.typ": *
 
-// "no-source-slide" is to make a "source transparent" slide (for #drag, #chunklets, etc),
+// "no-source-slide" is to make a "source transparent" slide (for #chunklets, etc),
 // typically used in a secondary .typ file that defines a function that creates a slide.
 #let no-source-slide = slide
 

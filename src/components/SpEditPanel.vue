@@ -127,7 +127,7 @@ import {
   commitControl,
   type EditControl,
 } from '../composables/useEditControls'
-import { dragSaveState } from '../composables/dragEditing'
+import { saveState } from '../composables/saveChip'
 import { useEditDrafts, draftVal, noteDraft } from '../composables/editDrafts'
 
 // Keep uncommitted input alive across the server round-trip: the remount that
@@ -142,9 +142,9 @@ let pendingCommit: { c: EditControl; value: number | string | boolean } | null =
 const flip = ref<'right' | 'left'>('right')
 
 const saveTxt = computed(() => {
-  if (dragSaveState.value === 'saving') return 'saving…'
-  if (dragSaveState.value === 'saved') return 'saved'
-  if (dragSaveState.value === 'error') return 'save failed'
+  if (saveState.value === 'saving') return 'saving…'
+  if (saveState.value === 'saved') return 'saved'
+  if (saveState.value === 'error') return 'save failed'
   return ''
 })
 

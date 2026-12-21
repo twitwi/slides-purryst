@@ -6,8 +6,7 @@
 // (typst recompile / HTML patch / reload) with the *old* source value. This
 // module records those committed-but-unseen writes keyed by global editable
 // index so any remount can top the freshly-mounted instances back up, and drops
-// them once the incoming source actually reflects the committed value — the
-// same contract as `optimisticEdits.ts` for the drag path, but for props.
+// them once the incoming source actually reflects the committed value.
 //
 // `reconcileComponentProps` runs at the tail of every deck rebuild
 // (`updateSlides`), so both direct SSE updates and deferred drag-session
@@ -170,8 +169,8 @@ function openTagEnd(source: string, start: number): number {
 // The opening-tag span of the `editableIndex`-th editable element, counted in
 // document order over the same tag set `annotateEditableWithIndex` uses — so
 // the count matches the `:editable-index` the element carries. Null when the
-// index does not resolve to a component host (sp-drag/sp-slide belong to the
-// drag path and the slide guard, never to component prop writes).
+// index does not resolve to a component host (sp-slide is the enclosing
+// anchor, never a component prop write target).
 function findComponentHost(source: string, editableIndex: number): { start: number; end: number } | null {
   const re = new RegExp(`<(${editableTagPatternSource()})(\\s[^>]*)?(/?)>`, 'gi')
   let count = 0
@@ -179,7 +178,7 @@ function findComponentHost(source: string, editableIndex: number): { start: numb
   while ((m = re.exec(source)) !== null) {
     if (count === editableIndex) {
       const name = m[1].toLowerCase()
-      if (name === 'sp-drag' || name === 'sp-slide') return null
+      if (name === 'sp-slide') return null
       const end = openTagEnd(source, m.index)
       return end < 0 ? null : { start: m.index, end }
     }

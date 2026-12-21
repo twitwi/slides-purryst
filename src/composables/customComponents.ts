@@ -132,14 +132,14 @@ export function defaultControlsForElement(el: Element | null): EditControlSpec |
 }
 
 // The set of tags the deck treats as "editable elements" for global editable
-// indexing (annotateEditableWithIndex + server/optimistic locators). Base tags
-// are `sp-drag`/`sp-slide`; custom component tags are added on boot so their
+// indexing (annotateEditableWithIndex + server/optimistic locators). The base
+// tag is `sp-slide`; custom component tags are added on boot so their
 // instances carry a stable `:editable-index` for HTML set-prop + reconciliation.
-let currentEditableTags: string[] = ['sp-drag', 'sp-slide']
+let currentEditableTags: string[] = ['sp-slide']
 
 /** Fuse base editable tags with the deck's custom component tags. */
 export function setCurrentEditableTags(tags: string[]): void {
-  currentEditableTags = [...new Set(['sp-drag', 'sp-slide', ...tags])]
+  currentEditableTags = [...new Set(['sp-slide', ...tags])]
 }
 
 /** Regex alternation source matching every editable tag (for locators). */
@@ -147,7 +147,7 @@ export function editableTagPatternSource(): string {
   return currentEditableTags.join('|')
 }
 
-/** The current ordered list of editable tags (sp-drag, sp-slide, + custom tags). */
+/** The current ordered list of editable tags (sp-slide + custom tags). */
 export function currentEditableTagsList(): string[] {
   return [...currentEditableTags]
 }

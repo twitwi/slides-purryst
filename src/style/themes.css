@@ -79,7 +79,7 @@ The user is expected to copy the fonts of interest explicitly, or use other sour
     li.no-bullet, li:has(> .no-bullet) { list-style-type: none !important; }
 }}
 :not(.isnt-helpers-02) { :root& .sp-slide:not(.nogt), .sp-slide& {
-    .sp-drag-content {
+    .sp-drag-region {
         & > :first-child:last-child,
         & > [data-source-file-push]:first-child + :has(+ [data-source-file-pop]:last-child),
         & > [data-source-file-push]:first-child + :has(+ [data-source-file-pop]:last-child) svg

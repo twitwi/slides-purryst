@@ -1,9 +1,10 @@
 
-#import "slides-purryst/lib.typ": drag, div, source
+#import "slides-purryst/lib.typ": c, div, source
 
 #let placed-tag(..args) = [
-  // use #drag in [], and not drag in {} so it can be found with string-based processing
-  #drag(rbox: "-744|926|1551|366|35.7", div(
+  // use #c in [], and not the function form in {}, so the preprocessor's
+  // call-site scan finds and anchors it
+  #c("drag", box: "-744|926|1551|366|35.7", div(
       div(
       ..if args.pos().len() == 0 {
         ("Some Tag",)

@@ -7,9 +7,8 @@
 // named argument of the exact `#fn(...)` call; the dev server's SSE "update"
 // then remounts the deck with the refreshed source.
 //
-// This is the generalization of the earlier `rbox`-on-`sp-drag` mechanism: the
-// geometry rect is just one control type, so any component can expose any of
-// its named arguments as a control.
+// The geometry rect is just one control type, so any component can expose any
+// of its named arguments as a control.
 
 import { reactive, ref, watch } from 'vue'
 import { spApi } from '../sp-api'
@@ -17,11 +16,7 @@ import { useStorage } from './useStorage'
 
 // Shared config (navMode lives here); same singleton SpPresentation reads.
 const config = useStorage()
-import {
-  dragSaveBegin,
-  dragSaveSettled,
-  dragSaveFailed,
-} from './dragEditing'
+import { saveBegin, saveSettled, saveFailed } from './saveChip'
 import {
   componentTagOf,
   defaultControlsForElement,
@@ -79,10 +74,10 @@ export const editSelection = reactive<EditSelection>({
 /** True while the properties editor is open (selection present). */
 export const hasEditSelection = ref(false)
 
-// Active geometry-edit sessions (custom-component rect overlays). Kept here —
-// independent of the legacy `<sp-drag>` registry — so the panel can end an
-// overlay's handle edit (e.g. Escape) without any sp-drag coupling. Overlays
-// register an exit callback while editing and unregister when they leave.
+// Active geometry-edit sessions (custom-component rect overlays). Kept here so
+// the panel can end an overlay's handle edit (e.g. Escape) without coupling to
+// the overlays themselves. Overlays register an exit callback while editing
+// and unregister when they leave.
 const rectEditExits = new Set<() => void>()
 export const rectEditActive = ref(false)
 // Identity of the single box currently in geometry-edit (exclusive selection).
@@ -376,11 +371,11 @@ export async function commitControl(
 
 /**
  * Commit a control value to a specific element + site anchor. The panel commits
- * via `commitControl` (which targets the current selection); drag/wrapper code
- * (e.g. a custom component whose geometry lives in an `<sp-drag>` overlay) can
- * call this directly with an explicit element so the write posts to the right
- * source even when no separate panel selection is active. The optimistic
- * in-place prop patch + rollback + save-chip behaviour is identical.
+ * via `commitControl` (which targets the current selection); rect overlays
+ * committing a geometry gesture can call this directly with an explicit element
+ * so the write posts to the right source even when no separate panel selection
+ * is active. The optimistic in-place prop patch + rollback + save-chip
+ * behaviour is identical.
  */
 export async function commitEditableElement(
   el: Element | null,
@@ -392,7 +387,7 @@ export async function commitEditableElement(
   const typstAnchor = !!(s.file && s.fn && s.ord != null)
   const htmlAnchor = !!(s.file && s.editableIndex != null)
   if (!s.file || (!typstAnchor && !htmlAnchor)) {
-    dragSaveFailed()
+    saveFailed()
     throw new Error(`No writable source anchor for property ${control.key}`)
   }
 
@@ -409,7 +404,7 @@ export async function commitEditableElement(
     notePendingComponentProp(s.editableIndex, control.key, value, el)
   }
 
-  dragSaveBegin()
+  saveBegin()
   const old = control.value
   try {
     let res = await postSetProp(s, control.key, control.kind, value, old)
@@ -422,7 +417,7 @@ export async function commitEditableElement(
       throw new Error(data.error ?? `set-prop failed (${res.status})`)
     }
     control.value = value
-    dragSaveSettled()
+    saveSettled()
   } catch (err) {
     // Roll the in-place patch back so the instance doesn't keep a value the
     // source rejected, and surface the error (matching the panel's intent).
@@ -431,7 +426,7 @@ export async function commitEditableElement(
       if (prevProp !== undefined) patchComponentProps(el, control.key, prevProp)
       else if (inst) delete (inst.props as Record<string, unknown>)[control.key]
     }
-    dragSaveFailed()
+    saveFailed()
     throw err
   }
 }
@@ -454,7 +449,7 @@ async function postSetProp(
       kind,
       old: typeof old === 'string' || typeof old === 'number' || typeof old === 'boolean' ? old : undefined,
       // For pure-HTML decks the element is located by a global editable index
-      // that the client computed over a tag set (sp-drag/sp-slide + any registered
+      // that the client computed over a tag set (sp-slide + any registered
       // custom component tags). Send that set so the server counts the same way
       // and lands on the same element.
       editableTags: site.editableIndex != null ? currentEditableTagsList() : undefined,

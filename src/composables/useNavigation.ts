@@ -32,7 +32,6 @@ export function useNavigation(
       presenter: false,
       blackout: false,
       devPane: false,
-      dragging: spApi.dragging,
       goPrompt: false,
       authoring: false,
     })),
@@ -48,7 +47,6 @@ export function useNavigation(
   }
 
   function onTouchEnd(e: TouchEvent) {
-    if (spApi.dragging) return
     const dx = e.changedTouches[0].clientX - touchStartX
     const dy = e.changedTouches[0].clientY - touchStartY
     if (Math.abs(dx) < 30 && Math.abs(dy) < 30) return

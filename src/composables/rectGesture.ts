@@ -1,16 +1,14 @@
 // Shared gesture math for on-slide geometry editing.
 //
-// Both the framework's `<sp-drag>` and the descriptor-driven custom-component
-// rect overlays (`CompRectOverlay`) manipulate a rectangle as x|y|w|h|rotate in
-// *design* pixels and commit its final value back to source. The pure helpers
-// below (plus `getSlideScale`) are the parts both can share. Keeping them here
-// (rather than duplicated in each component) is the "middle ground": the rect
-// overlay is a clean, from-scratch component, but it reuses the same geometry
-// conventions and grid-snapping as the built-in drag so the two feel identical.
+// The descriptor-driven custom-component rect overlays (`CompRectOverlay`)
+// manipulate a rectangle as x|y|w|h|rotate in *design* pixels and commit its
+// final value back to source. The pure helpers below (plus `getSlideScale`)
+// are the shared parts, keeping the geometry conventions and grid-snapping
+// identical across every rect-controlled component.
 //
 // INVARIANT: serialized rect values are `"x|y|w|h|rotate"` with integer pixel
-// geometry (and 1-decimal rotate), matching what `#drag(…)`/`rbox` and the
-// descriptor `set-prop` writes expect.
+// geometry (and 1-decimal rotate), matching what the descriptor `set-prop`
+// writes expect.
 
 import { getSlideScale } from './useChunklets'
 
@@ -30,7 +28,7 @@ export const snap20 = (n: number) => Math.round(n / 20) * 20
 
 // Which fields an `e.shiftKey` resize forces onto the 20px grid. Only the
 // values a direction actually mutates may snap — snapping the anchored corner
-// would migrate the whole box. Mirrors `<sp-drag>`.
+// would migrate the whole box.
 export const DIR_CHANGES: Record<string, Array<'x' | 'y' | 'w' | 'h'>> = {
   e: ['w'],
   s: ['h'],

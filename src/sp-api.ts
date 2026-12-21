@@ -19,12 +19,11 @@ export const spApi = reactive({
   nextSlide: () => {},
   prevSlide: () => {},
   export: () => {},
-  dragging: false,
-  // True when the descriptor-driven properties editor is active. Unlike
-  // `dragging` (geometry gestures on `sp-drag`), this selects any element that
-  // carries a `data-sp-edit` descriptor and edits its named args via the panel.
+  // True when the descriptor-driven properties editor is active: selects any
+  // element that carries a `data-sp-edit` descriptor and edits its named args
+  // via the panel (rect controls additionally get on-slide drag handles).
   editMode: false,
-  // True when served by the dev server (SSE connected): the drag write
+  // True when served by the dev server (SSE connected): the edit write
   // endpoint exists, so gestures can auto-commit when they finish.
   devServer: false,
   config: {} as Record<string, unknown>,

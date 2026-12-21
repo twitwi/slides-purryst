@@ -23,9 +23,9 @@
 
   <sp-slide no-toc>
     <h2>Notes and Disclaimer: welcome to</h2>
-    <sp-drag rbox="1408|33|468|183|0">
+    <drag box="1408|33|468|183|0">
       <sp-img src="./slides-purryst-banner-sticker.svg" />
-    </sp-drag>
+    </drag>
     <ul>
       <li>This presentation acts as
         <ul>
@@ -130,7 +130,7 @@
       <li><kbd>F</kbd>: Toggle fullscreen</li>
       <li><kbd>B</kbd>: Trigger blackout</li>
     </ul>
-    <sp-drag rbox="922|753|828|204|0">
+    <drag box="922|753|828|204|0">
       <div class="eg-small">
         In this presentation
         <ul>
@@ -138,7 +138,7 @@
           <li><kbd>S</kbd>: Toggle slide source view</li>
         </ul>
       </div>
-    </sp-drag>
+    </drag>
   </sp-slide>
 
   <sp-slide>
@@ -166,12 +166,12 @@
     <h3>A Table of Content</h3>
     <p>One can have "local" TOC</p>
     <sp-toc start="3" context />
-    <sp-drag rbox="1202|62|525|961|0">
+    <drag box="1202|62|525|961|0">
       <div style="font-size: 25px; border: 5px solid gray; background: var(--sp-bg-2); padding: 10px; position: absolute; inset: 0; overflow: scroll;">
         Or a full TOC
         <sp-toc />
       </div>
-    </sp-drag>
+    </drag>
   </sp-slide>
 
   <sp-slide>
@@ -179,9 +179,9 @@
     <p>Custom components work inside slides.</p>
     <js-counter :initial="5"></js-counter>
     <js-counter :initial="3"></js-counter>
-    <sp-drag rbox="1334|375|550|559|0" style="font-size: 35px; border: 5px solid gray; background: var(--sp-bg-2); padding: 10px; overflow: scroll;">
+    <drag box="1334|375|550|559|0" style="font-size: 35px; border: 5px solid gray; background: var(--sp-bg-2); padding: 10px; overflow: scroll;">
       <sp-toc start="3"/>
-    </sp-drag>
+    </drag>
   </sp-slide>
 
   <sp-slide class="eg-rect-edit">
@@ -202,26 +202,25 @@
 
   <sp-slide class="eg-draggables">
     <h3>Draggable Elements</h3>
-    <p><code>&amp;lt;sp-drag>stuff&amp;lt;/sp-drag></code> creates a <span style="opacity: 0.2;">draggable box</span></p>
-    <sp-drag rbox="938|353|588|328|0">
+    <p><code>&amp;lt;drag box="..."&gt;stuff&amp;lt;/drag&gt;</code> creates a <span style="opacity: 0.2;">draggable box</span></p>
+    <drag box="938|353|588|328|0">
       <div style="font-size: 0.65em;">HTML and CSS layout are nice and clean but sometimes manual placement is simpler</div>
-    </sp-drag>
-    <p>In dev mode:</p>
+    </drag>
+    <p>In authoring mode:</p>
     <ul>
-      <li>select with <b>double click</b></li>
-      <li>move and resize</li>
-      <li>validate by deselecting</li>
+      <li>drag the box to move it, edge/corner handles to resize, the round handle to rotate</li>
+      <li>a clean click opens its properties panel</li>
       <li>⇒ the changes are saved to the source</li>
-      <li>…… as a <code>rbox="..."</code> attribute</li>
+      <li>…… as a <code>box="..."</code> attribute</li>
     </ul>
-    <sp-drag rbox="1076|107|642|283|0">
+    <drag box="1076|107|642|283|0">
       <div class="eg-natural eg-textcenter" style="--eg-hue: 270; ">Draggable box <br/>(natural size)</div>
-    </sp-drag>
+    </drag>
     <sp-pause />
-    <sp-drag style="background: rgb(255 255 0 / 0.5);" title="like in the example, rbox is added on first move">stuff</sp-drag>
-    <sp-drag rbox="1069|58|642|283|0">
+    <drag style="background: rgb(255 255 0 / 0.5);" title="like in the example, box is added on first move">stuff</drag>
+    <drag box="1069|58|642|283|0">
       <div class="eg-fill eg-center eg-textcenter" style="--eg-hue: 120;">One more box <br/>(fill and center+vcenter)</div>
-    </sp-drag>
+    </drag>
   </sp-slide>
 
   <sp-style>
@@ -230,7 +229,7 @@
     .eg-fill { position: absolute; inset: 0; }
     .eg-center { display: flex; align-items: center; justify-content: center; }
     .eg-textcenter { text-align: center; }
-    .eg-draggables .sp-drag-content > * {
+    .eg-draggables .sp-drag-region > * {
       font-size: 0.75em;
       color: black;
       background: lch(90 40 var(--eg-hue));
@@ -248,12 +247,12 @@
 
   <sp-slide class="eg-draggables">
    <h3 title="Exact same locations, should not blink, also should move the right one.">Draggable 2 (test)</h3>
-    <sp-drag rbox="1181|306|642|283|0">
+    <drag box="1181|306|642|283|0">
       <div class="eg-natural eg-textcenter" style="--eg-hue: 270; ">Draggable box <br/>(natural size)</div>
-    </sp-drag>
-    <sp-drag rbox="953|515|892|184|23.8">
+    </drag>
+    <drag box="953|515|892|184|23.8">
       <div class="eg-fill eg-center eg-textcenter" style="--eg-hue: 120;">One more box <br/>(fill and center+vcenter)</div>
-    </sp-drag>
+    </drag>
   </sp-slide>
 
   <sp-slide class="eg-draggables">
@@ -277,10 +276,10 @@
     <p>(use <code>sp-style</code> in a slide or global)</p><!-- + -->
     <sp-svg src="./slides-purryst-banner-sticker.svg" width="100%" height="200"></sp-svg>
 
-    <sp-drag rbox="1279|278|707|288|33.2">
+    <drag box="1279|278|707|288|33.2">
       Draggable cat
       <sp-svg src="./slides-purryst-banner-sticker.svg" wrap class="smallcat"></sp-svg>
-    </sp-drag>
+    </drag>
   </sp-slide>
 
   <sp-slide>
@@ -310,11 +309,11 @@ await createSlidesPurryst({})
     <p>Before include</p>
     <sp-include src="./demo-fragment.html" />
     <p>After include</p>
-    <sp-drag rbox="521|663|864|181|33.1">
+    <drag box="521|663|864|181|33.1">
       <div class="eg-fill eg-center" style="background: var(--sp-gray-50);">
         Draggable in slide 
       </div>
-    </sp-drag>
+    </drag>
   </sp-slide>
 
   <sp-slide>
@@ -1161,17 +1160,17 @@ await createSlidesPurryst({})
 
 <script type="text/html" class="sp-chunklets">
   <sp-chunk name="greybox" params="x,y,w,h">
-    <sp-drag rbox="$x|$y|$w|$h|0">
+    <drag box="$x|$y|$w|$h|0">
       <div class="eg-fill" style="background: rgba(128,128,128,0.6); border: 1px solid grey;">
       </div>
-    </sp-drag>
+    </drag>
   </sp-chunk>
   <sp-chunk name="note" params="x,y">
-    <sp-drag rbox="$x|$y|auto|auto|0">
+    <drag box="$x|$y|auto|auto|0">
       <div style="background: var(--sp-bg-2); padding: 0.5em 1em; border-radius: 4px; font-size: 0.85em;">
         Note
       </div>
-    </sp-drag>
+    </drag>
   </sp-chunk>
   <sp-chunk name="X-Mark" params="x,y">
     <div style="position:absolute; left:calc($x * 1px - 1em); top: calc($y * 1px - 1em); width: 2em; height: 2em; color:var(--sp-accent); font-size:0.8em; display:flex; align-items:center; justify-content:center;">X</div>
@@ -1185,7 +1184,7 @@ await createSlidesPurryst({})
 </script>
 
 <script type="module">
-import { createSlidesPurryst } from '../src/index.ts'
+import { createSlidesPurryst, dragPlugin } from '../src/index.ts'
 
 let testAlert = () => {}
 //testAlert = alert // uncomment and play with order to check
@@ -1202,7 +1201,9 @@ await createSlidesPurryst({
   seed: 12345678+45,
   cacheIgnore: ['huge-.*\\.svg$'],  // e.g. to not inline huge SVGs in the output bundle
   speaker: "Bob Cat",
-  plugins: [p],
+  // explicit `plugins:` replaces the default pack (escape hatch) — list the
+  // component plugins the deck uses
+  plugins: [p, dragPlugin()],
   // plugin-like extensions can be added via the activate hook
   activate: ({ spApi, addKeymapSetup, addAnimCommand, addAnimActionType, injectStyle, addChunklet }) => {
     testAlert("Activating user code")
@@ -1295,10 +1296,10 @@ await createSlidesPurryst({
       name: 'patch',
       params: 'x,y,w,h',
       html: `
-      <sp-drag rbox="$x|$y|$w|$h|0">
+      <drag box="$x|$y|$w|$h|0">
         <div class="eg-fill eg-patch">
         </div>
-      </sp-drag>
+      </drag>
     `})
     // slide source toggle (S key)
     injectStyle(`

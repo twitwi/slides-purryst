@@ -78,6 +78,21 @@
 }
 
 
+// `drag` — shorthand for the `drag` plugin component:
+//   #drag(box: "x|y|w|h|rotate")[content]  ≡  #c("drag", box: "...")[content]
+// `box` is the only argument — anything else fails loudly at compile time
+// (no legacy `rbox` compat; a rest param would otherwise swallow unknown
+// named args and pass them through as dead attributes). The preprocessor
+// anchors `#drag(` / `#drag[` call sites like `#slide`, so every form stays
+// editable: writes target the `box:` argument through the generic set-prop
+// path (a bracket-form call gains its `(box: ...)` on the first write).
+#let drag(box: "", ..body) = {
+  for k in body.named().keys() {
+    assert(false, message: "drag: only the `box` argument is supported (got `" + k + "`)")
+  }
+  if box == "" { c("drag", ..body) } else { c("drag", box: box, ..body) }
+}
+
 // to be typically used with something like """  - hello #mark(".no-bullet") """
 // and a custom css like ":has(> .no-bullet) {...}" (existing in themes.css)
 #let mark(sel) = {

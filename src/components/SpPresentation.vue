@@ -75,7 +75,7 @@
           </div>
 
           <button
-            v-if="spApi.dragging || spApi.editMode"
+            v-if="spApi.editMode"
             class="sp-edit-quit-btn"
             title="Quit edit mode (save and exit)"
             @click.stop="quitEditMode()"
@@ -83,15 +83,15 @@
             quit edit mode
           </button>
           <div
-            v-if="(spApi.dragging || spApi.editMode) && dragSaveState !== 'idle'"
+            v-if="spApi.editMode && saveState !== 'idle'"
             class="sp-save-chip"
-            :class="'sp-save-' + dragSaveState"
+            :class="'sp-save-' + saveState"
             role="status"
           >
-            <span v-if="dragSaveState === 'saving'" class="sp-save-spinner" aria-hidden="true"></span>
-            <template v-if="dragSaveState === 'saving'">saving…</template>
-            <template v-else-if="dragSaveState === 'saved'">saved</template>
-            <template v-else-if="dragSaveState === 'error'">save failed</template>
+            <span v-if="saveState === 'saving'" class="sp-save-spinner" aria-hidden="true"></span>
+            <template v-if="saveState === 'saving'">saving…</template>
+            <template v-else-if="saveState === 'saved'">saved</template>
+            <template v-else-if="saveState === 'error'">save failed</template>
           </div>
         </div>
       </div>
@@ -322,10 +322,9 @@ import { usePresenter } from '../composables/usePresenter'
 import { useScale } from '../composables/useScale'
 import { useStorage, type NavMode } from '../composables/useStorage'
 import { useSlideRefinement } from '../composables/useSlideRefinement'
-import { quitDragEditing, onDeckIndexChange, dragSaveState, consumeSavedFlash, isDragEditing } from '../composables/dragEditing'
+import { saveState, consumeSavedFlash } from '../composables/saveChip'
 import { clearEditSelection, installEditSelectionClick, rebindSelection, syncEditableHover, clearEditableHover, setAuthoringHover } from '../composables/useEditControls'
 import SpEditPanel from './SpEditPanel.vue'
-import { reconcileOptimistic, lastResolvedTemplate, setOptimisticSnapshotSyncer, optimisticRawSlideSources } from '../composables/optimisticEdits'
 import { reconcileComponentProps, reconcileComponentTemplate } from '../composables/componentEditOptimistic'
 import SpSlide from './SpSlide.vue'
 import SpDevPane from './SpDevPane.vue'
@@ -457,13 +456,6 @@ provide('goTo', goTo)
 provide('sp-components', props.components)
 const rawSlideSources = ref<string[]>(props.rawSlideSources ?? slides.value.map(s => s.html))
 provide('rawSlideSources', rawSlideSources)
-// When a drag write confirms, re-derive the snapshot from the last known
-// template with pending writes applied, so source views stay coherent before
-// the refresh lands.
-setOptimisticSnapshotSyncer(() => {
-  if (!lastResolvedTemplate.value) return
-  rawSlideSources.value = optimisticRawSlideSources()
-})
 
 const direction = ref(1)
 const shouldSwap = ref(false)
@@ -473,7 +465,6 @@ watch(currentIndex, (n, o) => {
   if (n !== o) {
     direction.value = n > o ? 1 : -1
     shouldSwap.value = true
-    onDeckIndexChange()
   }
 })
 
@@ -867,7 +858,6 @@ const { rebuildKeymap } = useNavigation({
     presenter: presenterActive.value,
     blackout: blackout.value,
     devPane: showDevPane.value,
-    dragging: spApi.dragging,
     goPrompt: showGoPrompt.value,
     authoring: isAuthoring.value,
   }),
@@ -996,10 +986,9 @@ function toggleDevPane() {
   showDevPane.value = !showDevPane.value
 }
 
-// Descriptor-driven properties editor: leave both geometry (drag) editing and
-// the panel, and clear the selected element.
+// Descriptor-driven properties editor: leave edit mode and clear the
+// selected element.
 function quitEditMode() {
-  quitDragEditing()
   clearEditSelection()
   spApi.editMode = false
 }
@@ -1182,7 +1171,6 @@ watch(() => config.navMode, (mode, previous) => {
     // Authoring always opens straight onto the chunklet toolbar.
     spApi.showChunkletsBar = true
   } else {
-    quitDragEditing()
     clearEditSelection()
     spApi.editMode = false
     cancelChunkletPlacement()
@@ -1190,23 +1178,11 @@ watch(() => config.navMode, (mode, previous) => {
   }
 }, { immediate: true })
 
-// While a drag is being edited the deck is not rebuilt (see updateSlides): the
-// latest resolved template is stashed here and flushed once editing ends.
-const pendingUpdateRef = ref<string | null>(null)
-
 watch(() => spApi.chunkletMode, (on) => {
   if (on) {
     window.addEventListener('keydown', onChunkletKeydown)
   } else {
     window.removeEventListener('keydown', onChunkletKeydown)
-  }
-})
-
-watch(() => spApi.dragging, (on) => {
-  if (!on && pendingUpdateRef.value != null) {
-    const t = pendingUpdateRef.value
-    pendingUpdateRef.value = null
-    updateSlides(t)
   }
 })
 
@@ -1222,22 +1198,10 @@ watch(contentVersion, async () => {
 })
 
 function updateSlides(templateHtml: string) {
-  // Defer the rebuild while a drag edit session is live so the deck doesn't
-  // remount under the cursor (which would break an immediate re-select/move).
-  // The latest template is flushed on exit via the spApi.dragging watcher.
-  if (isDragEditing() || spApi.dragging) {
-    pendingUpdateRef.value = templateHtml
-    return
-  }
-  pendingUpdateRef.value = null
-  // Reconcile pending optimistic writes against the authoritative payload:
-  // confirmed entries drop, raced ones are topped back up so nothing regresses.
-  templateHtml = reconcileOptimistic(templateHtml)
-  // Component path: pending prop overrides are rewritten into the template
-  // itself, so remounted components come up at their committed values instead
-  // of flickering to stale ones until the post-mount reconcile tops them up.
+  // Pending prop overrides are rewritten into the template itself, so
+  // remounted components come up at their committed values instead of
+  // flickering to stale ones until the post-mount reconcile tops them up.
   templateHtml = reconcileComponentTemplate(templateHtml)
-  lastResolvedTemplate.value = templateHtml
   rawSlideSources.value = extractRawSlideSources(templateHtml)
   const fixedHtml = wrapEmojisInSvg(annotateEditableWithIndex(fixVoidElementsHtml(templateHtml)))
   const tmp = document.createElement('div')

@@ -10,7 +10,7 @@
 // pipeline consumes that are not Vue components. Keep in sync with `builtins`.
 const PIVOT_SELF_CLOSABLE_TAGS = [
   // registered components
-  'sp-alternatives', 'sp-anim', 'sp-drag', 'sp-img', 'sp-include', 'sp-svg',
+  'sp-alternatives', 'sp-anim', 'sp-img', 'sp-include', 'sp-svg',
   'sp-step', 'sp-style', 'sp-toc', 'sp-slide-source', 'sp-bib',
   // structural pivot markers (not registered as Vue components)
   'sp-slide', 'sp-steps', 'sp-jump', 'sp-pause', 'sp-meanwhile', 'sp-notes',

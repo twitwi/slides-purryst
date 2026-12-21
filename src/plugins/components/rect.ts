@@ -1,6 +1,6 @@
 // Shared geometry for absolutely-positioned rect props — the `x|y|w|h|rotate`
-// string format used by `sp-drag`'s `rbox` and by rect-controlled components
-// (`text-box`, …). Units are design px (the slide's coordinate space).
+// string format used by rect-controlled components (`text-box`, `drag`, …).
+// Units are design px (the slide's coordinate space).
 //
 // `example/MessageBox.vue` carries its own copy of this logic: runtime SFCs
 // (compiled in the browser) cannot import modules. This is the framework-side

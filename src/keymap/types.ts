@@ -11,7 +11,6 @@ export interface KeyContext {
   presenter: boolean
   blackout: boolean
   devPane: boolean
-  dragging: boolean
   goPrompt: boolean
   /** True while the authoring nav mode is active; optional for plugin contexts. */
   authoring?: boolean

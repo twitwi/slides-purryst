@@ -33,7 +33,7 @@ function parseJumpAt(at: string | null): { relative: boolean; value: number } {
   return { relative: false, value: parseInt(at, 10) }
 }
 
-const EDITABLE_BASE_TAGS = ['sp-drag', 'sp-slide']
+const EDITABLE_BASE_TAGS = ['sp-slide']
 
 function editableTagRe(extraTags?: string[]): RegExp {
   const names = [...new Set([...EDITABLE_BASE_TAGS, ...(extraTags ?? [])])]
