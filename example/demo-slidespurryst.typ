@@ -1304,7 +1304,7 @@
   In *authoring* mode: the same rect drag handles plus a panel (text, colors,
   font size, radius) — and because the tag is listed in the plugin descriptor
   (#component("code", [plugins/text-box.typ])), the edits write back to the
-  #component("code", [\#c("text-box", …)]) call above. The chunklet toolbar
+  #component("code", "#" + [c("text-box", …)]) call above. The chunklet toolbar
   (#component("kbd", [C])) also carries *TextBox* (html) and *TextBox (typst)*,
   drag-placed with the `x,y,w,h` params.
 ]

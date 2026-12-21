@@ -694,7 +694,10 @@ at compile time:
   each control carries `key`, `kind`, and a `value` (plus per-kind `min`,
   `max`, `step`, `options`, `default`, `label`, `placeholder`).
 - `data-sp-edit-site` — a JSON source anchor that tells the server which call
-  to rewrite: `{ "file", "line", "offset", "fn", "ord" }`.
+  to rewrite: `{ "file", "line", "offset", "fn", "ord", "inst" }`. `inst` is
+  the per-tag instance ordinal: several `#c("tag", …)` calls in one slide all
+  anchor to the enclosing `#slide`, and this is what tells the server which
+  instance a write belongs to.
 
 Editing is an *authoring* affordance. In edit mode, a single click on an
 element with `data-sp-edit` selects it; the panel lists its controls and edits

@@ -211,8 +211,16 @@ The Typst declaration layer lives in `typst/slides-purryst/edit.typ`:
 named arguments and returns `(sp-edit: (controls: ...))`; `sp-box(args)` turns
 `rbox: "x|y|w|h|r"` into CSS vars. `component()` (used by `div`/`c`) consumes
 the declaration, never emits it as an attribute, and instead emits two JSON
-attributes: `data-sp-edit-site` (`{ file, offset, fn, ord }`) and
+attributes: `data-sp-edit-site` (`{ file, offset, fn, ord, inst }`) and
 `data-sp-edit` (`{ controls: [...] }`), escaped like `init.typ` does for `</`.
+`inst` is a per-tag instance ordinal maintained by `component()` itself (a
+list-state of tags seen so far; the ordinal is the tag's occurrence count) —
+several `#c("tag", …)` calls in one slide share the slide anchor, and the
+edit server uses `inst` to route a write to the right call. NB: the bump must
+stay a pure function-form `state.update` that never reads the state — the
+get-then-update-with-the-read pattern makes each update take one extra layout
+iteration to propagate, and typst gives up after 5 attempts (updates silently
+freeze past the fourth).
 
 Anchors come from the preprocessor: `#source(file, line, offset:, fn:, ord:)`
 is injected before annotated calls. `offset` is the exact char offset of the

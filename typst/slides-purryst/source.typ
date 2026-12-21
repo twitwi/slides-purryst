@@ -11,8 +11,10 @@
 
 // JSON-ish dictionary of the current edit anchor, for `data-sp-edit-site`.
 // Keys that are `none` are dropped so the JSON stays compact and the server's
-// `locateCall` falls back to the next-best locator.
-#let source-site() = {
+// `locateCall` falls back to the next-best locator. `inst` is the per-tag
+// instance ordinal (see `component.typ`): several `#c("tag", …)` calls in one
+// slide share the slide anchor, and this is what tells them apart.
+#let source-site(inst: none) = {
   let s = sp-source-state.get()
   let j = (:)
   if s.file != none { j.insert("file", s.file) }
@@ -20,5 +22,6 @@
   if s.offset != none { j.insert("offset", s.offset) }
   if s.fn != none { j.insert("fn", s.fn) }
   if s.ord != none { j.insert("ord", s.ord) }
+  if inst != none { j.insert("inst", inst) }
   j
 }

@@ -18,7 +18,8 @@
               :min="c.min ?? 0"
               :max="c.max ?? 100"
               :step="c.step ?? 1"
-              :value="numVal(c.value, c.min ?? 0)"
+              :value="numVal(draftVal(c), c.min ?? 0)"
+              @input="onInput(c, $event)"
               @change="onRange(c, $event)"
               @keyup="onRange(c, $event)"
             />
@@ -28,7 +29,8 @@
               :min="c.min ?? 0"
               :max="c.max ?? 100"
               :step="c.step ?? 1"
-              :value="numVal(c.value, c.min ?? 0)"
+              :value="numVal(draftVal(c), c.min ?? 0)"
+              @input="onInput(c, $event)"
               @change="onRange(c, $event)"
             />
           </template>
@@ -40,7 +42,8 @@
               :min="c.min"
               :max="c.max"
               :step="c.step ?? 1"
-              :value="numVal(c.value, c.min ?? 0)"
+              :value="numVal(draftVal(c), c.min ?? 0)"
+              @input="onInput(c, $event)"
               @change="onNumber(c, $event)"
             />
           </template>
@@ -79,14 +82,15 @@
             <input
               type="text"
               class="sp-edit-text"
-              :value="String(c.value ?? '')"
+              :value="String(draftVal(c) ?? '')"
               :placeholder="c.placeholder ?? '#ffffff'"
+              @input="onInput(c, $event)"
               @change="onText(c, $event)"
             />
             <input
               type="color"
               class="sp-edit-color"
-              :value="colorVal(c.value)"
+              :value="colorVal(draftVal(c))"
               @change="onColor(c, $event)"
             />
           </template>
@@ -95,8 +99,9 @@
             v-else
             type="text"
             class="sp-edit-text"
-            :value="String(c.value ?? '')"
+            :value="String(draftVal(c) ?? '')"
             :placeholder="c.placeholder ?? ''"
+            @input="onInput(c, $event)"
             @change="onText(c, $event)"
           />
         </div>
@@ -123,6 +128,12 @@ import {
   type EditControl,
 } from '../composables/useEditControls'
 import { dragSaveState } from '../composables/dragEditing'
+import { useEditDrafts, draftVal, noteDraft } from '../composables/editDrafts'
+
+// Keep uncommitted input alive across the server round-trip: the remount that
+// follows a save replaces the controls with freshly-read values, which would
+// otherwise erase what the user is still typing (see composables/editDrafts).
+useEditDrafts()
 
 const busy = ref(false)
 // Holds the most recent edit made while a write is already in flight. It's
@@ -208,6 +219,12 @@ async function runCommit(c: EditControl, value: number | string | boolean) {
       await runCommit(next.c, next.value)
     }
   }
+}
+
+// Record a keystroke as a draft (rendered via `draftVal` until the control
+// catches up with the committed value — see composables/editDrafts).
+function onInput(c: EditControl, e: Event) {
+  noteDraft(c.key, (e.target as HTMLInputElement).value)
 }
 
 function onRange(c: EditControl, e: Event) {

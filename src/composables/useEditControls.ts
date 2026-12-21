@@ -39,6 +39,12 @@ export interface EditSite {
   offset?: number
   fn?: string
   ord?: number
+  /**
+   * Per-tag instance ordinal (typst decks): several `#c("tag", …)` calls in
+   * one slide share the enclosing slide's anchor, and this tells the edit
+   * server which instance a write belongs to.
+   */
+  inst?: number
   /** For pure-HTML decks: the global editable index locating the element in source. */
   editableIndex?: number
   /** The tag of the editable element (used by the HTML writer). */
@@ -148,6 +154,7 @@ export function siteOfElement(el: Element): EditSite {
   if (typeof site.offset === 'number') out.offset = site.offset
   if (typeof site.fn === 'string') out.fn = site.fn
   if (typeof site.ord === 'number') out.ord = site.ord
+  if (typeof site.inst === 'number') out.inst = site.inst
   // Pure-HTML deck: an element can be reached through a global editable index
   // even without a rich `#fn(...)` anchor. Fall back to the `:editable-index`
   // attribute stamped by annotateEditableWithIndex, and to the deck file on
