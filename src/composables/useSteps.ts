@@ -160,7 +160,16 @@ function processJumpsAndAnims(root: Element): number {
     if (step > maxStep) maxStep = step
   }
 
-  function walk(parent: Element) {
+  // `tagSubtree` gates the greedy step tagging below. Once an element is
+  // stepped (greedily or through an explicit `step()`), it owns its subtree:
+  // the ancestor's opacity composites over everything inside it, so tagging
+  // nested elements too would multiply the two simultaneous fades — the
+  // nested part renders at opacity² mid-transition ("squared opacity"),
+  // visibly slower and darker than the rest of the line. Special elements
+  // (sp-jump, sp-anim, sp-steps, sp-alternatives) inside the subtree are
+  // still walked — they drive step counting and stamp their own explicit
+  // tags, which the gate never removes.
+  function walk(parent: Element, tagSubtree = true) {
     const children = Array.from(parent.children)
     const toRemove: Element[] = []
 
@@ -263,11 +272,22 @@ function processJumpsAndAnims(root: Element): number {
         continue
       }
 
-      if (!noTag && visStep > 0 && !el.hasAttribute('data-sp-step')) {
+      const hasStep =
+        el.hasAttribute('data-sp-step') ||
+        el.hasAttribute('data-sp-step-from') ||
+        el.hasAttribute('data-sp-step-to')
+      if (!noTag && tagSubtree && !hasStep && visStep > 0) {
         el.setAttribute('data-sp-step', String(visStep))
       }
 
-      if (!noRecursion) walk(el)
+      // A stepped element (greedy tag above, or explicit `step()` attrs) owns
+      // its subtree's fade; descendants ride the ancestor's opacity.
+      const ownsSubtree =
+        el.hasAttribute('data-sp-step') ||
+        el.hasAttribute('data-sp-step-from') ||
+        el.hasAttribute('data-sp-step-to')
+
+      if (!noRecursion) walk(el, tagSubtree && !ownsSubtree)
     }
 
     for (const el of toRemove) el.remove()

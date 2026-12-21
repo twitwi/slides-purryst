@@ -172,7 +172,12 @@ render (cached via `maybeProcessed` in `SpPresentation`):
      `every`, `animation`, `no-jump`; `<sp-steps>` becomes a
      `.sp-steps-no-tag` display:contents div)
    - any element after a jump with `visStep > 0` gets
-     `data-sp-step="visStep"`
+     `data-sp-step="visStep"` — outermost only: a stepped element (greedy or
+     explicit) owns its subtree, so nested elements ride the ancestor's fade
+     instead of transitioning their own opacity on top of it (which would
+     render them at opacity² mid-transition — the "squared opacity" artifact).
+     Special elements deeper in the subtree are still walked (step counting);
+     their own explicit tags are never removed by the gate.
    - returns the total step count
 6. `applyPluginTransforms` — registered DOM transforms.
 

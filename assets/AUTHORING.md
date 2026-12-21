@@ -503,6 +503,15 @@ At runtime, classes are applied:
 - `.sp-anim-only` — can have `display: none` (if `hide`)
 - `.sp-anim-preset-fade/up/down/left/right/scale/none` — transition presets
 
+A stepped element owns its subtree: the greedy step pass (everything after a
+`#pause` belongs to the next step) tags only the outermost element of a run —
+nested elements (`<li>`, `<strong>`, …) ride the ancestor's opacity instead of
+transitioning their own. Tagging both would multiply the two simultaneous
+fades, so inline parts render at opacity² mid-transition — visibly slower and
+darker than the rest of the line ("squared opacity"). Explicit `#step()`
+timing inside the subtree still applies; only the automatic tagging stops at
+the first stepped ancestor.
+
 ### 5.5 Fast mode
 
 When stepping backward, jumping multiple steps, or on initial render, step
