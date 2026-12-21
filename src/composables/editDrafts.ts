@@ -53,15 +53,15 @@ function reconcileDrafts(controls: EditControl[]): void {
 }
 
 /**
- * Stable target identity for draft clearing: file + enclosing call + tag +
- * per-tag instance. `offset`/`line` are left out — they shift legitimately
- * when the server rewrites the source, which must not read as "a different
- * target" (that would erase the user's typing on every save).
+ * Stable target identity for draft clearing: file + enclosing call + tag.
+ * `offset`/`line` are left out — they shift legitimately when the server
+ * rewrites the source, which must not read as "a different target" (that
+ * would erase the user's typing on every save).
  */
 export function targetKey(site: EditSite): string {
   return JSON.stringify([
     site.file ?? '', site.fn ?? '', site.ord ?? '',
-    site.tag ?? '', site.inst ?? '', site.editableIndex ?? '',
+    site.tag ?? '', site.editableIndex ?? '',
   ])
 }
 

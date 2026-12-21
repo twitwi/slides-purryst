@@ -8,8 +8,10 @@ import TextBox from './components/TextBox.vue'
 // Typst side: the descriptor in `typst/slides-purryst/plugins/text-box.typ`
 // lists the tag, which makes `component()` stamp `data-sp-edit-site` on
 // `#c("text-box", …)` calls — the live edit server then writes prop changes
-// back into the `.typ` (the same routing the `#sp-components`-declared tags
-// use: enclosing-slide anchor + `site.tag` → `findComponentCallInRegion`).
+// straight back into the `.typ`: the preprocessor anchors every `#c` call
+// site, so the element's anchor names its own call and the server verifies
+// the site's tag against the located call's first argument (the same routing
+// `#sp-components`-declared tags use).
 //
 // In the default pack (src/plugins/plugins.ts) and seeded into the typst
 // registry as a built-in, so no deck declaration is needed; a deck lists

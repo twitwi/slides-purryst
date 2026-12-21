@@ -36,16 +36,19 @@ sandboxed `,,sp-preprocess/<hash>/` dir with symlinks so imports
 | Step | Purpose |
 |---|---|
 | `removeComments` | Strip `//` and `/* */` comments **preserving character positions** (all downstream line numbers stay accurate) |
+| `literalMask` | Mark string / raw-string / fenced-raw-block spans (exhibited code) so neither injection nor `ord` counting treats a `#fn(` inside a literal as a call site — the mask is shared with the server's `findCallTokens` via `callSiteRegex`, keeping anchor numbering and fallbacks consistent |
 | `sourceFunctionsFromComments` | Scan `//source-functions: fn1 fn2` marker comments (raw text, before comment stripping; a trailing `// ...` is a comment; multiple lines union) — extra source-annotation function names |
-| `findCalls` + inject | Insert `#source("file", line)` before every `#slide(` / `#drag(` call (default source functions + configured ones) |
+| `findCalls` + inject | Insert `#source("file", line, offset:, fn:, ord:)` before every `#slide(` / `#drag(` / `#c(` / `#c1(` / `#component(` call, plus auto-detected `sp-edit:` functions and configured ones — component call sites are anchored individually, so each component element's `data-sp-edit-site` names its own call |
 | `findSRCMarkers` | Replace literal `#SRC` markers with the same `#source(...)` call |
-| `findChunklets` | Locate `#chunklet(...)[...]` bodies verbatim (string/bracket-aware); inject `src: "escaped-body"` param; **exclude** chunk bodies from source annotation; append `#chunklet-defs()` if missing |
+| `findChunklets` | Locate `#chunklet(...)[...]` bodies verbatim (string/bracket-aware; a body whose opening call sits inside a literal is not a real body); inject `src: "escaped-body"` param; calls inside captured bodies are **counted** (they consume an `ord` slot so numbering stays aligned with `findCallTokens`) but never **injected** — the body text goes into `src:` verbatim; append `#chunklet-defs()` if missing |
 | plugin defs append | Append `#plugin-defs()` (unconditional on the bare path) — it resolves the deck's `#sp-init(plugins:)` list (or the default tuple) and emits the `<script class="sp-plugins">` carrier the client resolves at boot (unified plugins, AUTHORING §20.9) |
 
 The injected `#source(...)` calls set `sp-source-state`
 (`typst/slides-purryst/source.typ`), which `slide()` / `drag()` read to emit
-`data-source-file` / `data-source-line` attributes — the anchor for all
-edit-back.
+`data-source-file` / `data-source-line` attributes and `component()` reads to
+stamp `data-sp-edit-site` — the anchor for all edit-back. Because component
+call sites are anchored individually, the "nearest preceding injection" a
+component sees is always its own call's.
 
 ### 1b. Typst compiler — `lib/typst-dev.mjs`
 
@@ -211,37 +214,41 @@ The Typst declaration layer lives in `typst/slides-purryst/edit.typ`:
 named arguments and returns `(sp-edit: (controls: ...))`; `sp-box(args)` turns
 `rbox: "x|y|w|h|r"` into CSS vars. `component()` (used by `div`/`c`) consumes
 the declaration, never emits it as an attribute, and instead emits two JSON
-attributes: `data-sp-edit-site` (`{ file, offset, fn, ord, inst }`) and
+attributes: `data-sp-edit-site` (`{ file, offset, fn, ord }`) and
 `data-sp-edit` (`{ controls: [...] }`), escaped like `init.typ` does for `</`.
-`inst` is a per-tag instance ordinal maintained by `component()` itself (a
-list-state of tags seen so far; the ordinal is the tag's occurrence count) —
-several `#c("tag", …)` calls in one slide share the slide anchor, and the
-edit server uses `inst` to route a write to the right call. NB: the bump must
-stay a pure function-form `state.update` that never reads the state — the
-get-then-update-with-the-read pattern makes each update take one extra layout
-iteration to propagate, and typst gives up after 5 attempts (updates silently
-freeze past the fourth).
 
 Anchors come from the preprocessor: `#source(file, line, offset:, fn:, ord:)`
 is injected before annotated calls. `offset` is the exact char offset of the
 `#fn` token in the original file (`removeComments` is length-preserving), with
-`(fn, ord)` as a fallback. Calls carrying `sp-edit:` in their args, and calls of
-functions whose definition carries `sp-edit:`, are auto-anchored; `//source-
-functions: fn1 fn2` marker comments can add names for indirect cases (a
-trailing `// ...` is a comment; multiple marker lines union). Imported `.typ`
-files scan their own markers (`preprocessTypstImported`).
+`(fn, ord)` as a fallback. Annotated: `#slide` / `#drag`, every component call
+form (`#c`, `#c1`, `#component`), calls carrying `sp-edit:` in their args, and
+calls of functions whose definition carries `sp-edit:` (auto-detected);
+`//source-functions: fn1 fn2` marker comments can add names for indirect cases
+(a trailing `// ...` is a comment; multiple marker lines union). Imported
+`.typ` files scan their own markers (`preprocessTypstImported`). String / raw
+literals are masked out (`literalMask`), and the counted token set is shared
+with the server (`callSiteRegex` + `findCallTokens`), so `(fn, ord)` fallbacks
+never diverge from the injected numbering.
 
 The browser reads both attributes in `src/composables/useEditControls.ts`,
 keys the selection by `siteId()` (so it survives `updateSlides` remounts via
 `reselectAfterUpdate`), and POSTs one `{ action: "set-prop", file, site, key,
 kind, value, old }` per change. `lib/edit-handler.mjs` delegates to
 `applyPropertyEdit()`: `locateCall()` (`lib/typst-source-edit.mjs`) verifies the
-offset/fn/ord anchor, `findNamedArg()` / `setNamedArg()` replace or insert just
-that value, `serializeControlValue()` picks the Typst literal by JS value type,
-and `writeSourceAtomic()` (temp + rename) keeps the watcher from seeing a
+offset/fn/ord anchor. When the located call is a component-call form, the write
+goes straight into it (`applyComponentPropEdit()` — direct named arg, nested
+`attrs:` dict entry, or an inserted arg), verified against the site's tag: a
+located call whose first string literal names a *different* tag is a stale
+anchor → 409, never a write into the wrong component. Anything else (legacy
+`#drag` rects, `sp-edit` functions) takes the generic path: `findNamedArg()` /
+`setNamedArg()` replace or insert just that value. A component-tag site located
+on `#slide`/`#no-source-slide` is refused (409) — the slide is an enclosing
+anchor, never a write target. `serializeControlValue()` picks the Typst literal
+by JS value type, and `writeSourceAtomic()` (in place, same inode — a rename
+would stop the typst watcher's inode watch) keeps the watcher from seeing a
 partial file. Scalars compare `old` first (409 on mismatch → clipboard
-fallback); `rect` is last-write-wins for gesture bursts. The legacy drag POST is
-an adapter that calls the same path with `key: "rbox"`, `kind: "rect"`.
+fallback); `rect` is last-write-wins for gesture bursts. The legacy SpDrag
+gesture POST (`dragId`) remains a separate line-based route.
 
 Rect controls stay optimistic in `optimisticEdits.ts` and manipulate through
 the existing `SpDrag` handles; scalar controls are optimistic in the panel only
