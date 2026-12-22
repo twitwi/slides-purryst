@@ -22,6 +22,7 @@
 
 - [ ] allow pasting an image (jpg, png, svg, etc), if server, it proposes to add it too the deck directory, and to include it via sp-img, maybe in a drag
 - [ ] consider making the theme chooser a plugin, or a authoring mode feature
+- [ ] undo stack for the editable (at least box moves)
 
 ## NEXT2
 

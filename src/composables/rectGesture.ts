@@ -73,3 +73,35 @@ export function parseRectString(value: string | undefined): { x: number; y: numb
     rotate: Number.isNaN(rot) ? 0 : rot,
   }
 }
+
+// --- In-flight gesture gate ---
+// An in-place dev rebuild (SSE `update`) remounts slide content: the rect
+// region node and the overlay instance are swapped out from under a geometry
+// gesture that is still in flight. The gate lets the refresh side defer such
+// a rebuild until the last gesture ends (`whenRectGestureIdle`), so a drag
+// started right after a previous commit is never interrupted mid-way.
+let gestureDepth = 0
+const idleHooks = new Set<() => void>()
+
+export function beginRectGesture(): void {
+  gestureDepth++
+}
+
+export function endRectGesture(): void {
+  gestureDepth = Math.max(0, gestureDepth - 1)
+  if (gestureDepth === 0 && idleHooks.size) {
+    const hooks = [...idleHooks]
+    idleHooks.clear()
+    for (const hook of hooks) hook()
+  }
+}
+
+export function isRectGestureActive(): boolean {
+  return gestureDepth > 0
+}
+
+/** Run `fn` when the last in-flight rect gesture ends — immediately if there is none. */
+export function whenRectGestureIdle(fn: () => void): void {
+  if (gestureDepth === 0) fn()
+  else idleHooks.add(fn)
+}

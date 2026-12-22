@@ -19,6 +19,7 @@ import { parseElementToSlides, parseRawInto, extractRawSlideSources } from './co
 import { preloadResource, preloadBinaryResource, setResourceIgnore, invalidateResourceByFilename, invalidateTextResources, getResource, getBinaryResource } from './composables/resources'
 import { fixVoidElementsHtml, annotateEditableWithIndex, wrapEmojisInSvg, setSelfClosableTags } from './composables/useSteps'
 import { saveSettled } from './composables/saveChip'
+import { whenRectGestureIdle } from './composables/rectGesture'
 
 import { resolveTopIncludes } from './composables/resolveIncludes'
 import { parseChunkletsFromText, mergeChunkletDefs } from './composables/useChunklets'
@@ -432,6 +433,19 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
   if (typeof globalThis !== 'undefined') {
     ;(globalThis as any).__sp__ = spApi
   }
+
+  // Carry edit mode across dev reloads: an authoring session that was editing
+  // keeps its handles after a commit-triggered refresh (same intent as the
+  // overview handoff on the `reload` event). Written on `pagehide` so every
+  // reload path carries it, not just the SSE one.
+  window.addEventListener('pagehide', () => {
+    try { sessionStorage.setItem('sp-live-editmode', spApi.editMode ? '1' : '0') } catch {}
+  })
+  try {
+    if (sessionStorage.getItem('sp-live-editmode') === '1') spApi.editMode = true
+    sessionStorage.removeItem('sp-live-editmode')
+  } catch {}
+
   const vm = app.mount(target) as any
 
   // `js-mounted`: spApi / window.__sp__ is live now.
@@ -463,11 +477,10 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
       saveSettled(true)
       window.location.reload()
     })
-    es.addEventListener('update', (event: MessageEvent) => {
+    const runUpdate = (filename: string) => {
       liveUpdatesCount.value++
       // The dev server wrote the source file and is pushing the refresh.
       // Confirmation is delayed until the new content actually lands.
-      const filename = (event.data ?? '').trim()
       if (filename) invalidateResourceByFilename(filename)
       else invalidateTextResources()
       const loc = window.location.href.substring(0, window.location.href.length - window.location.hash.length)
@@ -495,6 +508,13 @@ export async function createSlidesPurryst(options: SPSlidesOptions = {}) {
         }
       })
       .catch(() => {})
+    }
+    es.addEventListener('update', (event: MessageEvent) => {
+      const filename = (event.data ?? '').trim()
+      // A geometry gesture in flight must not be interrupted by the rebuild:
+      // the remount swaps the rect region and overlay out from under the
+      // pointer. Defer this update and apply it when the gesture ends.
+      whenRectGestureIdle(() => runUpdate(filename))
     })
     es.addEventListener('connected', () => { spApi.devServer = true }, { once: true })
     es.addEventListener('typst-error', (event: MessageEvent) => {

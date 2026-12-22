@@ -94,9 +94,13 @@ export function registerRectEdit(id: string, exit: () => void): () => void {
   rectEditExits.add(exit)
   activeRectEditId.value = id
   rectEditActive.value = true
-  return () => {
+  return (opts?: { keepActive?: boolean }) => {
     rectEditExits.delete(exit)
-    if (activeRectEditId.value === id) activeRectEditId.value = null
+    // `keepActive` lets an overlay that is being unmounted by a dev-server
+    // remount hand the active-edit identity to its replacement: the fresh
+    // overlay for the same box re-enters geometry edit on mount instead of
+    // dropping the handles for good.
+    if (!opts?.keepActive && activeRectEditId.value === id) activeRectEditId.value = null
     rectEditActive.value = rectEditExits.size > 0
   }
 }

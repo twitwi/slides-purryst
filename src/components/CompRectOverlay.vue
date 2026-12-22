@@ -47,7 +47,7 @@
 // never turns `auto` into px (and never commits) either.
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { getSlideScale } from '../composables/useChunklets'
-import { rectString, eventXY, snapPx, snap20, DIR_CHANGES, RESIZE_DIRS } from '../composables/rectGesture'
+import { rectString, eventXY, snapPx, snap20, DIR_CHANGES, RESIZE_DIRS, beginRectGesture, endRectGesture } from '../composables/rectGesture'
 import { siteOfElement, commitEditableElement, selectEditElement, registerRectEdit, activeRectEditId, hasEditSelection, type EditControl } from '../composables/useEditControls'
 
 const props = withDefaults(defineProps<{
@@ -142,11 +142,11 @@ function enterEdit() {
   if (!unregisterRectEdit) unregisterRectEdit = registerRectEdit(rectEditId.value, exitEdit)
 }
 
-function endOwnEdit() {
+function endOwnEdit(keepActive = false) {
   editing.value = false
   window.removeEventListener('keydown', onNudgeKeydown)
   if (unregisterRectEdit) {
-    unregisterRectEdit()
+    unregisterRectEdit({ keepActive })
     unregisterRectEdit = null
   }
 }
@@ -233,6 +233,18 @@ let dragOrigY = 0
 // overlay selects the host (opens the panel) on release but never moves.
 let clickIntent = false
 
+// The in-flight gate (rectGesture): this overlay owns at most one gesture at
+// a time, so a dev rebuild arriving mid-gesture is deferred instead of
+// interrupting it. Ownership (not a bare counter) keeps begin/end balanced
+// across cancellations and unmounts.
+let gestureOwn = false
+function beginGesture() {
+  if (!gestureOwn) { gestureOwn = true; beginRectGesture() }
+}
+function releaseGesture() {
+  if (gestureOwn) { gestureOwn = false; endRectGesture() }
+}
+
 function stopDrag() {
   if (!isDragging) return
   isDragging = false
@@ -259,10 +271,12 @@ function stopDrag() {
     clickIntent = false
   }
   commitGestureEnd()
+  releaseGesture()
 }
 
 function startDrag(e: MouseEvent | TouchEvent) {
   cleanupGestures()
+  beginGesture()
   isDragging = true
   dragArmed = true
   clickIntent = true
@@ -337,11 +351,13 @@ function stopResize() {
   document.removeEventListener('touchmove', onResize)
   document.removeEventListener('touchend', stopResize)
   commitGestureEnd()
+  releaseGesture()
 }
 
 function startResize(e: MouseEvent | TouchEvent, dir: string) {
   if (!editing.value) return
   cleanupGestures()
+  beginGesture()
   resizing = true
   const { clientX, clientY } = eventXY(e)
   resizeDir = dir
@@ -415,11 +431,13 @@ function stopRotate() {
   document.removeEventListener('touchmove', onRotate)
   document.removeEventListener('touchend', stopRotate)
   commitGestureEnd()
+  releaseGesture()
 }
 
 function startRotate(e: MouseEvent | TouchEvent) {
   if (!editing.value) return
   cleanupGestures()
+  beginGesture()
   rotating = true
   const rect = el.value!.getBoundingClientRect()
   const { clientX, clientY } = eventXY(e)
@@ -474,10 +492,19 @@ onMounted(() => {
   if (!el.value) return
   bindRegion()
   applyToRegion()
+  // A dev-server remount replaces the host (and with it this overlay) while
+  // the box was in geometry edit: the unmount handed the active-edit identity
+  // over, so put the handles back up instead of dropping them for good.
+  if (activeRectEditId.value === rectEditId.value) enterEdit()
 })
 
 onUnmounted(() => {
-  exitEdit()
+  // A remount mid-gesture must not leave the gate held: the pointer's mouseup
+  // may never reach this (detached) overlay's listeners in time.
+  releaseGesture()
+  // keepActive: a remount unmounts this overlay and mounts a fresh one for the
+  // same box; the identity must survive the swap (see onMounted).
+  endOwnEdit(true)
 })
 </script>
 

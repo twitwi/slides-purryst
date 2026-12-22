@@ -22,6 +22,7 @@ import { ref, computed, onMounted, onBeforeUnmount, watch, inject } from 'vue'
 import CompRectOverlay from './CompRectOverlay.vue'
 import { spApi } from '../sp-api'
 import { useStorage } from '../composables/useStorage'
+import { endRectEdit } from '../composables/useEditControls'
 import {
   componentTagOf,
   defaultControlsForElement,
@@ -101,10 +102,29 @@ function reconcile() {
     if (prior) o.uid = prior.uid
   }
   overlays.value = found
+
+  // Right after a remount (dev-server refresh), the rect regions exist in the
+  // DOM before their asynchronously-compiled SFC instances register, so a scan
+  // can come up empty although overlays are due — and the mutation that adds
+  // the regions can fire before registration. Retry briefly while the DOM
+  // still shows rect regions that no mounted host backs; the window re-arms
+  // on later mutations, so nothing spins forever.
+  if (active.value && found.length === 0 && slideEl.querySelector('[data-rect]')) {
+    const now = Date.now()
+    if (!retryUntil) retryUntil = now + 2500
+    if (retryUntil > now) {
+      if (scanTimer) clearTimeout(scanTimer)
+      scanTimer = setTimeout(() => { scanTimer = null; reconcile() }, 100)
+    }
+  } else {
+    retryUntil = 0
+  }
 }
 
 let observer: MutationObserver | null = null
 let scanTimer: ReturnType<typeof setTimeout> | null = null
+// End of the bounded retry window for empty scans (see `reconcile`).
+let retryUntil = 0
 
 function scheduleScan() {
   if (!active.value) return
@@ -114,7 +134,13 @@ function scheduleScan() {
 
 watch(active, (on) => {
   if (on) reconcile()
-  else overlays.value = []
+  else {
+    overlays.value = []
+    // Ending the edit session ends every geometry-edit identity too — an
+    // overlay unmounting with `keepActive` must not leave one behind for a
+    // later mount to resurrect.
+    endRectEdit()
+  }
 })
 
 onMounted(() => {
