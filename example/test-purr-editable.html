@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-simple">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>SlidesPurryst — plain editing gallery</title>
+</head>
+<body>
+
+<!-- Runtime Vue SFC components, compiled in the browser (no build step).
+     The same sources the Typst gallery uses — the difference is where edits
+     land: there is no Typst here, so every write goes back into *this*
+     .html file via the global :editable-index anchor. -->
+<script type="text/html" class="sp-components" data-sp-components>
+  [{"tag":"js-counter","src":"JS-Counter.vue"},{"tag":"message-box","src":"MessageBox.vue"}]
+</script>
+
+<script type="text/html" class="sp-content">
+
+  <sp-slide>
+    <h1>Plain editing</h1>
+    <p>Vue components without Typst — every edit writes back into <em>this</em> .html file.</p>
+    <p style="color:#64748b;font-size:0.9em">Triple-click an element (or: ⋯ menu → authoring mode, then click) to open its properties panel. Edits need the dev server.</p>
+    <p style="color:#64748b;font-size:0.9em">The Typst-synced variants (function + Vue component) live in <code>test-purryst-editable.typ</code>.</p>
+  </sp-slide>
+
+  <sp-slide>
+    <h2>How plain-deck editing works</h2>
+    <ul>
+      <li>No Typst, so no <code>#fn(...)</code> call anchors: at boot every editable element —
+          <code>sp-slide</code> plus every registered component tag — is stamped with a global
+          <code>:editable-index</code>, counted in document order.</li>
+      <li>The edit server re-counts the same tag set in this file and rewrites the attribute on
+          the indexed element.</li>
+      <li>Both attribute forms are matched — bound (<code>:text="'…'</code>) and plain
+          (<code>text="…"</code>) — and the existing form is preserved; kebab and camel
+          spellings resolve to the same prop.</li>
+      <li>A <code>rect</code> control gets the same on-slide drag overlays as in Typst decks;
+          a gesture commit writes the new <code>x|y|w|h|rotate</code> string to the prop.</li>
+    </ul>
+  </sp-slide>
+
+  <sp-slide>
+    <h3>message-box — bound attributes</h3>
+    <message-box :text="'Bound instance'" :font-size="52" :box="'260|560|700|300|0'" :bg="'var(--sp-accent)'" :color="'#ffffff'"></message-box>
+    <p>Every prop is a <code>:binding</code> — a panel edit rewrites the JS literal
+       (strings keep their quotes, numbers stay bare).</p>
+  </sp-slide>
+
+  <sp-slide>
+    <h3>message-box — plain attributes + badge</h3>
+    <message-box
+      text="Plain instance"
+      :font-size="42"
+      box="1040|560|620|300|-3"
+      badge="980|500|220|80|0"
+      badge-text="badge"
+      bg="#fdece0"
+      color="#111111"
+      badge-bg="#f59e0b"
+    ></message-box>
+    <p>Plain kebab-case attributes — a panel edit rewrites the raw string; the
+       badge is a second <code>rect</code>.</p>
+  </sp-slide>
+
+  <sp-slide>
+    <h3>js-counter — number prop</h3>
+    <div style="display:flex; gap:2em;">
+      <js-counter :initial="7"></js-counter>
+      <js-counter :initial="42"></js-counter>
+    </div>
+    <p>Declared as a <code>number</code> control in the SFC's <code>&lt;sp-edit&gt;</code>
+       block — the bound <code>:initial</code> stays a real JS number.</p>
+  </sp-slide>
+
+  <sp-slide>
+    <h3>drag — rect editing on plain HTML</h3>
+    <!-- The boxless form renders at the component's default rect (top-left);
+         reserve that band so it never sits on the flow text below. -->
+    <style>& { padding-top: 240px; }</style>
+    <drag box="300|620|640|300|0">
+      <div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:var(--sp-bg-2); border:4px solid var(--sp-accent); border-radius:8px; padding:12px; font-size:28px; text-align:center;">
+        <span>Drag / resize / rotate me — the gesture writes <code>box="…"</code> in this file</span>
+      </div>
+    </drag>
+    <!-- styling goes on the inner div, not the <drag> host: host attrs fall
+         through to the component's slide-filling layer -->
+    <drag>
+      <div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgb(255 255 0 / 0.3); border:3px dashed #b45309; border-radius:8px; padding:6px; font-size:24px; text-align:center;">
+        <span>no <code>box</code> yet — the first gesture adds one</span>
+      </div>
+    </drag>
+  </sp-slide>
+
+  <sp-slide>
+    <h2>Where edits land</h2>
+    <ul>
+      <li><strong>Typst function</strong> → the named argument of the exact <code>#fn(...)</code>
+          call in the <code>.typ</code> (<code>test-purryst-editable.typ</code>)</li>
+      <li><strong>Typst Vue component</strong> → the named argument of the exact
+          <code>#c("tag", ...)</code> call in the <code>.typ</code>
+          (<code>test-purryst-editable.typ</code>)</li>
+      <li><strong>Plain Vue component</strong> (this deck) → the attribute on the element
+          <em>in this file</em>, located by the global <code>:editable-index</code></li>
+    </ul>
+  </sp-slide>
+
+  <style>
+    /* keep the gallery compact so the boxes fit without scrolling */
+    .sp-slide { font-size: 3.2em; }
+  </style>
+
+</script>
+
+<script type="text/html" class="sp-chunklets"></script>
+
+<div id="sp-presentation" data-design-width="1920" data-design-height="1080" data-author="" data-sp-filepath="example/test-purr-editable.html"></div>
+
+<script type="module">
+import { createSlidesPurryst } from '../src/index.ts'
+
+// No explicit `plugins:` — the default plugin pack (drag, text-box, …) is
+// active, so <drag> works without a deck declaration.
+await createSlidesPurryst({})
+</script>
+</body>
+</html>

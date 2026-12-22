@@ -20,6 +20,18 @@
   pointer-events: none;
 }
 
+/* The slot-level `none` only inherits: a region that explicitly re-enables
+   pointer events would punch through the hidden slot and steal clicks and
+   hover from the visible slide underneath. Plugin styles are scoped and
+   injected at runtime (`.sp-drag-region[data-v-…]` — same specificity as the
+   doubled class below, later in order), so the hidden slot must win
+   unconditionally: `!important` (no component declares pointer-events
+   important, so this reverses nothing else). */
+.sp-slide.sp-slide-prev *,
+.sp-slide.sp-slide-next * {
+  pointer-events: none !important;
+}
+
 /* ── Per-transition transforms for the flanking slots (out/in endpoints) ── */
 .sp-zoom .sp-slide.sp-slide-prev { transform: scale(1.1); }
 .sp-zoom .sp-slide.sp-slide-next { transform: scale(0.8); }

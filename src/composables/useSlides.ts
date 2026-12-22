@@ -5,7 +5,13 @@ const VOID_HTML_TAGS = new Set('area base br col embed hr img input link meta pa
 
 function serializeNode(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) {
-    return node.textContent || ''
+    // `textContent` decodes character references (`&lt;` → `<`), and the
+    // result is re-parsed as HTML downstream (the slide `html` is compiled as
+    // a Vue template string), so it must be escaped again: a raw `<` would
+    // otherwise become a tag — Vue would try to resolve it as a component and
+    // render nothing. `&` is escaped first so the two replacements don't
+    // collide. (Attribute values get their own escaping below.)
+    return (node.textContent || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
   }
   if (node.nodeType === Node.COMMENT_NODE) {
     return `<!--${node.textContent}-->`

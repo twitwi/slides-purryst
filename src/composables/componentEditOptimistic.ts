@@ -189,18 +189,35 @@ function findComponentHost(source: string, editableIndex: number): { start: numb
 
 type AttrPatch = { tag: string; outcome: 'confirmed' | 'patched' | 'pending' }
 
+// Serialize a value the way the source spells it inside `…="…"`: a bound
+// attribute carries a JS literal — strings single-quoted, mirroring the
+// server's `serializeHtmlValue` and component.typ's bound rendering — while a
+// plain attribute (or a bound number/boolean) carries the raw text. Writing a
+// bound string bare would turn the template into an expression (`:box="1|2|3"`
+// evaluates as bitwise-OR → a Number), so the quotes are part of the value.
+function templateLiteral(bound: boolean, value: number | string | boolean): string {
+  if (bound && typeof value === 'string') {
+    return `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
+  }
+  return escapeAttr(String(value))
+}
+
 // Rewrite one control's attribute inside the host's opening tag, keeping its
 // existing name/value form, or insert it (component.typ's rendering rule) when
 // absent. `confirmed` means the template already carries the committed value.
 function patchAttrInTag(tagText: string, key: string, value: number | string | boolean): AttrPatch {
-  const sv = String(value)
   for (const cand of attrCandidates(key)) {
     const re = new RegExp(`(\\s${escapeRe(cand)}\\s*=\\s*")([^"]*)(")`, 'i')
     const m = re.exec(tagText)
     if (m) {
-      if (m[2] === sv) return { tag: tagText, outcome: 'confirmed' }
+      const bound = cand.startsWith(':')
+      const want = templateLiteral(bound, value)
+      // Confirm only against the value in its spelled form: a bound string
+      // spelled bare (the corruption this writer prevents) is re-patched to
+      // the literal, never confirmed.
+      if (m[2] === want) return { tag: tagText, outcome: 'confirmed' }
       const at = m.index + m[1].length
-      return { tag: tagText.slice(0, at) + escapeAttr(sv) + tagText.slice(at + m[2].length), outcome: 'patched' }
+      return { tag: tagText.slice(0, at) + want + tagText.slice(at + m[2].length), outcome: 'patched' }
     }
   }
   const gt = tagText.lastIndexOf('>')
@@ -210,7 +227,7 @@ function patchAttrInTag(tagText: string, key: string, value: number | string | b
   const before = tagText.slice(0, gt)
   const selfClose = /\/\s*$/.test(before)
   const body = selfClose ? before.replace(/\/\s*$/, '') : before
-  const inserted = `${body} ${name}="${escapeAttr(sv)}"${selfClose ? ' /' : ''}>`
+  const inserted = `${body} ${name}="${escapeAttr(String(value))}"${selfClose ? ' /' : ''}>`
   return { tag: inserted + tagText.slice(gt + 1), outcome: 'patched' }
 }
 
